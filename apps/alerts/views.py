@@ -270,7 +270,9 @@ def create_alert_rule(request, org_id):
     # Verify user has access to organization
     membership = request.user.organization_memberships.filter(
         organization_id=org_id,
-        is_active=True
+        is_active=True,
+        role__in=['owner', 'admin', 'analyst'],
+        can_create_alerts=True
     ).first()
     
     if not membership:
@@ -387,7 +389,9 @@ def delete_alert_rule(request, rule_id):
     """
     # Get user's organizations
     user_orgs = request.user.organization_memberships.filter(
-        is_active=True
+        is_active=True,
+        role__in=['owner', 'admin', 'analyst'],
+        can_create_alerts=True
     ).values_list('organization_id', flat=True)
     
     rule = get_object_or_404(
@@ -411,7 +415,9 @@ def toggle_alert_rule(request, rule_id):
     """
     # Get user's organizations
     user_orgs = request.user.organization_memberships.filter(
-        is_active=True
+        is_active=True,
+        role__in=['owner', 'admin', 'analyst'],
+        can_create_alerts=True
     ).values_list('organization_id', flat=True)
     
     rule = get_object_or_404(
