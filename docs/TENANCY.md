@@ -79,19 +79,125 @@ pc run --rm --no-deps -T web python manage.py test --noinput
 - UI actions are scoped to the organization linked to the authenticated user.
 - Cross-org access is not allowed.
 
-## Separate security task: settings and Django admin authorization
+## Organization settings authorization (Phase 1A.4)
 
-- Organization settings use `_can_manage()` in `apps/organizations/views.py`,
-  which checks owner/admin roles without consulting individual permission flags.
-  A revoked `can_manage_api_keys` flag therefore does not deny key management for
-  those roles. Review per-action permission enforcement and soft-deleted
-  membership filtering, with tests for inactive/deleted memberships, demotions,
-  explicit denials and cross-tenant access.
+Audited baseline: `005ecd9`, branch `refactor/siem-modernization`.
+The routes are registered in `config/urls.py`, `apps/core/urls.py` and
+`apps/dashboard/urls.py`; `apps/organizations/urls.py` contains only a public
+placeholder. Organization settings use raw POST fields, with no organization
+management forms, serializers or additional permission helpers.
+
+In the matrix, **member** means an authenticated user with an active,
+non-deleted membership in the selected organization. **Manager** additionally
+requires role `owner` or `admin`, using the existing `_can_manage()` helper.
+Settings retain their existing global superuser bypass, including access
+without a membership. The `/super/` routes require an authenticated global
+superuser independently of tenant roles or flags.
+
+| Endpoint / method / operation | Baseline access requirements | Intended policy supported by existing code/docs | Individual flag enforcement, baseline → fixed | Confirmed bypass at baseline |
+| --- | --- | --- | --- | --- |
+| GET `/org/settings/{keys,agents,install}/` without `org`: resolve tenant or select among tenants | Membership join checks user and `is_active`; omits membership deletion | Only active, non-deleted memberships grant tenant visibility | None; membership filtering corrected | Deleted memberships reveal tenant name/slug in the selector when another membership exists |
+| GET `/org/settings/keys/?org=…`: key metadata | Member | All active members retain metadata read access | None → none | None |
+| GET same: pending one-time plaintext key | Member plus matching session organization | Only a current key manager may receive a pending credential | None → `can_manage_api_keys` plus manager role | Pending key remains visible after explicit revocation or demotion |
+| POST same, `action=create` | Manager | Manager plus `can_manage_api_keys=True`; explicit revocations override role defaults | No → yes | Owner/admin with a false flag can still issue keys |
+| POST same, `action=toggle`: activate/deactivate key | Manager; key lookup scoped to selected organization | Same key-management policy | No → yes | Owner/admin with a false flag can revoke/reactivate keys |
+| GET `/org/settings/agents/?org=…`: agent metadata | Member | All active members retain metadata read access | None → none | None |
+| GET same: pending one-time agent secret | Member plus matching session organization | Only a current agent manager may receive a pending credential | No individual flag; manager role now enforced for display | Pending secret remains visible after demotion to analyst/readonly |
+| POST same, `action=create`: register agent, initial metadata/status | Manager | Existing owner/admin policy | None → none; mapping a flag to agents is undecided | None |
+| POST same, `action=toggle`: activate/deactivate agent | Manager; agent lookup scoped to selected organization | Existing owner/admin policy | None → none | None |
+| POST same, `action=rotate`: replace agent secret | Manager; agent lookup scoped to selected organization | Existing owner/admin policy | None → none | None |
+| GET `/org/settings/install/?org=…`: installation instructions | Member | All active members; snippets use credential placeholders | None → none | None |
+| GET `/dashboard/agents/install/`: general installation guide | Active, non-deleted membership in any tenant, or global superuser | Existing guide access; no management operations or plaintext credentials | None → none | None |
+| GET `/super/tenants/`: tenant overview | Global superuser | Existing global operator policy | Tenant flags do not apply | None |
+| POST `/super/tenants/`: change subscription tier and organization active status | Global superuser; tier must exist in configured tier limits | Existing global operator policy | Tenant flags do not apply | None |
+| GET `/super/tenants/<slug>/`: tenant/member overview | Global superuser | Existing global operator policy | Tenant flags do not apply | None |
+| GET `/organizations/`: placeholder | Public | Static placeholder, no tenant data or writes | Not applicable | None |
+
+Unsupported POST actions in the key and agent views do nothing after the normal
+management check and redirect. Other methods render the existing read view;
+GET query parameters cannot trigger management actions. POST on the install
+guide or super tenant detail also only renders the read view. Normal CSRF
+middleware remains in force. Denied settings requests return 403, and anonymous
+settings requests redirect to login. Existing foreign key/agent IDs posted
+through an allowed tenant are ignored, with the existing redirect and no
+changes; selecting a foreign tenant returns 403. Authorization runs before
+credential generation, database writes and session credential creation.
+
+There are no tenant HTTP endpoints for organization creation/general settings,
+member creation/invitation/update/removal, role/permission changes, retention,
+API key rotation/deletion or agent metadata editing after registration.
+`can_manage_users` therefore has no tenant management endpoint to enforce it.
+The public `/request-join/` form creates a review request and can notify the
+operator; it grants no membership or privileges. The superuser review endpoint
+only changes request status. Submitted role/flag/user/organization fields on
+settings forms cannot edit memberships, grant global privileges, change
+retention, or override the tenant selected by the URL.
+
+### Confirmed findings and minimal fixes
+
+1. **Revoked key-management rights ignored.** Owner/admin POSTs with
+   `can_manage_api_keys=False` created keys and changed active status. The key
+   view now combines the existing role helper with that stored flag, preserving
+   the superuser bypass. The same result controls the existing template forms.
+2. **Deleted membership tenant disclosure.** `_get_membership()` already uses
+   the soft-delete manager and denied direct access, but `_allowed_orgs()` joins
+   memberships without applying that manager's filter. Add an explicit
+   `members__deleted_at__isnull=True` predicate to exclude deleted tenants from
+   the selector. No deleted-membership write bypass was reproduced.
+3. **Pending credential disclosure after revocation/demotion.** Creating a key
+   or creating/rotating an agent leaves plaintext in the caller's session for
+   the next GET. Previously that GET checked membership but not current
+   management rights. Both display paths now require their existing management
+   authorization. A read consumes/discards the pending value as before, but
+   cannot reveal it after rights are lost. Metadata remains readable.
+
+No model, schema, migration, Django admin, credential encryption/generation,
+alert evaluation, ingestion or HMAC changes are included. Membership saves
+continue to preserve stored revocations. Unrelated flags do not deny key
+management, and a grant in another tenant cannot satisfy a local denial.
+
+### Verification
+
+Use the `pc` function linked above, rebuilding because the image has no source
+bind mount. Tests use PostgreSQL in a disposable web container and Django's
+temporary test database, without starting workers or applying migrations to
+the development database:
+
+```bash
+pc build web
+pc run --rm --no-deps -T web python manage.py test apps.organizations.tests.OrganizationSettingsAuthorizationTests --noinput
+pc run --rm --no-deps -T web python manage.py test --noinput
+pc run --rm --no-deps -T web python manage.py makemigrations --check --dry-run --noinput
+git diff --check
+```
+
+Before production changes, the 19 new HTTP tests produced 17 expected failing
+subtests across revoked key writes, per-tenant permissions, deleted-membership
+selection and pending credentials; 14 test methods passed. The original
+66-test baseline passed against local PostgreSQL before these changes.
+Final verification results are recorded in the phase's
+[execution plan](superpowers/plans/2026-10-16-organization-settings-authorization.md).
+
+### Remaining policy decisions (not implemented)
+
+- Agent management has no individual permission flag in the current model or
+  documented mapping to an existing flag. Revoking `can_manage_api_keys` or
+  `can_manage_users` continues to allow owner/admin agent management. Applying
+  either flag, or adding `can_manage_agents`, requires approval; adding a field
+  also requires an explicitly approved model/schema change and migration.
+- Any new tenant settings, membership/role-management, retention, or key
+  rotation/deletion endpoint needs its own permission policy before creation.
+- Settings currently check membership status, not `Organization.is_active`.
+  Defining whether disabled organizations should lose settings/guide access
+  requires a policy decision; this phase preserves existing behavior.
+
+## Separate security task: Django admin authorization (Phase 1A.5)
+
 - Django admin uses staff status and Django model permissions, independently of
   organization memberships. The organization and alert admin registrations do
   not add tenant scoping; demotion or revocation of a membership does not revoke
   separately granted admin access. Decide whether admin is restricted to global
   operators or needs tenant-scoped authorization, and test that policy.
 
-These are follow-up authorization concerns; Phase 1A.2 changes only membership
-permission persistence and its tests.
+This remains a follow-up authorization concern. No Django admin code is changed
+in Phase 1A.4.

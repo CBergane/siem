@@ -10,7 +10,11 @@ from apps.organizations.models import APIKey, Agent, Organization, OrganizationM
 def _allowed_orgs(user):
     if user.is_superuser:
         return Organization.objects.all()
-    return Organization.objects.filter(members__user=user, members__is_active=True).distinct()
+    return Organization.objects.filter(
+        members__user=user,
+        members__is_active=True,
+        members__deleted_at__isnull=True,
+    ).distinct()
 
 
 def _resolve_org(request):
@@ -65,7 +69,9 @@ def org_keys(request):
     if not membership and not request.user.is_superuser:
         return HttpResponseForbidden("Forbidden")
 
-    can_manage = _can_manage(request.user, membership)
+    can_manage = _can_manage(request.user, membership) and (
+        request.user.is_superuser or membership.can_manage_api_keys
+    )
 
     if request.method == "POST":
         if not can_manage:
@@ -89,7 +95,7 @@ def org_keys(request):
 
     created_key = None
     session_key = request.session.pop("created_api_key", None)
-    if session_key and session_key.get("org") == org.slug:
+    if can_manage and session_key and session_key.get("org") == org.slug:
         created_key = session_key.get("key")
 
     keys = APIKey.objects.filter(organization=org).order_by("-created_at")
@@ -174,7 +180,7 @@ def org_agents(request):
 
     created_agent_secret = None
     session_secret = request.session.pop("created_agent_secret", None)
-    if session_secret and session_secret.get("org") == org.slug:
+    if can_manage and session_secret and session_secret.get("org") == org.slug:
         created_agent_secret = session_secret
 
     agents = Agent.objects.filter(organization=org).order_by("agent_id")
