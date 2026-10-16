@@ -44,6 +44,36 @@ already overwritten by earlier saves. Review affected memberships separately.
 - There is no tenant UI endpoint for editing rule configuration. Django admin
   uses separate Django model permissions; it is not scoped by these memberships.
 
+## Notification channels and alert history
+
+- Channel creation, test delivery, enable/disable, deletion and alert
+  acknowledgement require an active membership in the target organization with
+  role `owner`, `admin` or `analyst`. A `readonly` role cannot write, including
+  after a demotion that leaves permission flags true.
+- `can_create_alerts` retains its existing scope: alert rule writes. This phase
+  does not make revoking that flag deny channel management or acknowledgement;
+  extending its meaning requires a separate policy decision.
+- Channel lists, history, history rule filters and recent alerts remain readable
+  by every active member, including read-only members and members whose
+  `can_create_alerts` flag was revoked. Inactive or deleted memberships grant no
+  read or write access, even when the user has access to another organization.
+- Creation uses the organization in the URL. Denied creation requests redirect
+  to integrations; other denied writes return 404. Mutations require POST and
+  unauthenticated requests redirect to login. Authorization precedes notification
+  delivery and database changes.
+- There is no tenant endpoint to edit channel configuration or to edit/delete
+  history. Acknowledgement is the supported history mutation. Django admin
+  continues to use separate Django model permissions, as described below.
+
+To verify locally, use the `pc` function from
+[local development setup](LOCAL_DEVELOPMENT.md#projects-ports-and-exact-local-commands):
+
+```bash
+pc build web
+pc run --rm --no-deps -T web python manage.py test apps.alerts apps.organizations --noinput
+pc run --rm --no-deps -T web python manage.py test --noinput
+```
+
 ## Org scoping
 - Requests that use API keys are scoped to the API key's organization.
 - UI actions are scoped to the organization linked to the authenticated user.

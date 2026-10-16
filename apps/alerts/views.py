@@ -72,7 +72,8 @@ def add_channel(request, org_id):
     # Verify user has access to organization
     membership = request.user.organization_memberships.filter(
         organization_id=org_id,
-        is_active=True
+        is_active=True,
+        role__in=['owner', 'admin', 'analyst']
     ).first()
     
     if not membership:
@@ -151,7 +152,8 @@ def delete_channel(request, channel_id):
     """
     # Get user's organizations
     user_orgs = request.user.organization_memberships.filter(
-        is_active=True
+        is_active=True,
+        role__in=['owner', 'admin', 'analyst']
     ).values_list('organization_id', flat=True)
     
     channel = get_object_or_404(
@@ -175,7 +177,8 @@ def test_channel(request, channel_id):
     """
     # Get user's organizations
     user_orgs = request.user.organization_memberships.filter(
-        is_active=True
+        is_active=True,
+        role__in=['owner', 'admin', 'analyst']
     ).values_list('organization_id', flat=True)
     
     channel = get_object_or_404(
@@ -211,7 +214,8 @@ def toggle_channel(request, channel_id):
     """
     # Get user's organizations
     user_orgs = request.user.organization_memberships.filter(
-        is_active=True
+        is_active=True,
+        role__in=['owner', 'admin', 'analyst']
     ).values_list('organization_id', flat=True)
     
     channel = get_object_or_404(
@@ -489,7 +493,8 @@ def acknowledge_alert(request, alert_id):
     """
     # Get user's organizations
     user_orgs = request.user.organization_memberships.filter(
-        is_active=True
+        is_active=True,
+        role__in=['owner', 'admin', 'analyst']
     ).values_list('organization_id', flat=True)
     
     alert = get_object_or_404(
