@@ -103,12 +103,20 @@ class AlertRuleAuthorizationTests(TestCase):
                 self.assertIsNotNone(AlertRule.all_objects.get(pk=rule.pk).deleted_at)
 
     def test_readonly_cannot_manage_rules_even_with_stale_permission(self):
-        for can_create_alerts in (False, True):
-            with self.subTest(can_create_alerts=can_create_alerts):
-                OrganizationMember.objects.filter(pk=self.membership.pk).update(
-                    role="readonly", can_create_alerts=can_create_alerts
-                )
-                self._assert_writes_denied(self.org, self.rule)
+        for role in ("owner", "admin", "analyst"):
+            for can_create_alerts in (False, True):
+                with self.subTest(role=role, can_create_alerts=can_create_alerts):
+                    self.membership.role = role
+                    self.membership.can_create_alerts = can_create_alerts
+                    self.membership.save()
+                    self.membership.role = "readonly"
+                    self.membership.save(update_fields=["role"])
+                    self.membership.refresh_from_db()
+                    self.assertEqual(self.membership.role, "readonly")
+                    self.assertEqual(self.membership.can_create_alerts, can_create_alerts)
+                    self._assert_writes_denied(self.org, self.rule)
+                    self.membership.save()
+                    self._assert_writes_denied(self.org, self.rule)
 
     def test_readonly_cannot_enable_a_disabled_rule(self):
         OrganizationMember.objects.filter(pk=self.membership.pk).update(role="readonly")
@@ -118,18 +126,19 @@ class AlertRuleAuthorizationTests(TestCase):
     def test_management_roles_without_alert_permission_cannot_manage_rules(self):
         for role in ("owner", "admin", "analyst"):
             with self.subTest(role=role):
-                # save() reapplies role defaults; update() represents a stored denial.
-                OrganizationMember.objects.filter(pk=self.membership.pk).update(
-                    role=role, can_create_alerts=False
-                )
+                self.membership.role = role
+                self.membership.can_create_alerts = False
+                self.membership.save()
+                self.membership.save()
                 self._assert_writes_denied(self.org, self.rule)
 
     def test_inactive_memberships_cannot_manage_rules(self):
         for role in ("owner", "admin", "analyst", "readonly"):
             with self.subTest(role=role):
-                OrganizationMember.objects.filter(pk=self.membership.pk).update(
-                    role=role, is_active=False, can_create_alerts=True
-                )
+                self.membership.role = role
+                self.membership.is_active = False
+                self.membership.can_create_alerts = True
+                self.membership.save()
                 self._assert_writes_denied(self.org, self.rule)
 
     def test_deleted_membership_cannot_manage_rules(self):
@@ -144,11 +153,13 @@ class AlertRuleAuthorizationTests(TestCase):
                 self._assert_writes_denied(self.other_org, self.other_rule)
 
     def test_permission_in_another_tenant_does_not_grant_local_writes(self):
-        self.membership.role = "readonly"
+        self.membership.role = "analyst"
+        self.membership.can_create_alerts = False
         self.membership.save()
         OrganizationMember.objects.create(
             organization=self.other_org, user=self.user, role="owner"
         )
+        self.membership.save()
         self._assert_writes_denied(self.org, self.rule)
         response = self.client.post(
             reverse("alerts:toggle_alert_rule", args=[self.other_rule.pk])

@@ -12,6 +12,23 @@ This app is multi-tenant. Data is scoped to an `Organization` and access is gran
 - `analyst`: can create alerts and export data.
 - `readonly`: view-only access.
 
+## Membership permission persistence
+
+Role defaults are applied only when a membership is first saved: `owner` and
+`admin` receive all four permission flags, `analyst` receives alert creation and
+data export, and `readonly` receives none. Initial role grants retain the existing
+behavior, including overriding false values supplied on creation.
+
+Subsequent saves preserve explicitly configured permission flags, including
+revocations, unrelated updates and `update_fields` saves. Changing a role does
+not reset, grant or revoke flags automatically; change flags explicitly when
+needed. Demoting to `readonly` can leave stored flags true, but alert rule writes
+remain denied by the endpoint's role check. Inactive and deleted memberships
+remain denied by the existing alert authorization checks.
+
+The fix prevents future permission resets; it cannot reconstruct restrictions
+already overwritten by earlier saves. Review affected memberships separately.
+
 ## Alert rule management
 - Creating, enabling, disabling and deleting rules requires an active membership
   in the rule's organization, role `owner`, `admin` or `analyst`, and
@@ -31,3 +48,20 @@ This app is multi-tenant. Data is scoped to an `Organization` and access is gran
 - Requests that use API keys are scoped to the API key's organization.
 - UI actions are scoped to the organization linked to the authenticated user.
 - Cross-org access is not allowed.
+
+## Separate security task: settings and Django admin authorization
+
+- Organization settings use `_can_manage()` in `apps/organizations/views.py`,
+  which checks owner/admin roles without consulting individual permission flags.
+  A revoked `can_manage_api_keys` flag therefore does not deny key management for
+  those roles. Review per-action permission enforcement and soft-deleted
+  membership filtering, with tests for inactive/deleted memberships, demotions,
+  explicit denials and cross-tenant access.
+- Django admin uses staff status and Django model permissions, independently of
+  organization memberships. The organization and alert admin registrations do
+  not add tenant scoping; demotion or revocation of a membership does not revoke
+  separately granted admin access. Decide whether admin is restricted to global
+  operators or needs tenant-scoped authorization, and test that policy.
+
+These are follow-up authorization concerns; Phase 1A.2 changes only membership
+permission persistence and its tests.

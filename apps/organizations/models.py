@@ -236,13 +236,13 @@ class OrganizationMember(BaseModel):
         return f"{self.user.email} - {self.organization.name} ({self.role})"
     
     def save(self, *args, **kwargs):
-        """Set permissions based on role."""
-        if self.role in ['owner', 'admin']:
+        """Apply role defaults only when creating a membership."""
+        if self._state.adding and self.role in ['owner', 'admin']:
             self.can_manage_users = True
             self.can_manage_api_keys = True
             self.can_create_alerts = True
             self.can_export_data = True
-        elif self.role == 'analyst':
+        elif self._state.adding and self.role == 'analyst':
             self.can_create_alerts = True
             self.can_export_data = True
         
