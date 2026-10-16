@@ -13,22 +13,32 @@ Multi-tenant SaaS för centraliserad logganalys från HAProxy, Nginx, CrowdSec, 
 ## Snabbstart
 
 ```bash
-# 1. Kopiera och konfigurera environment
-cp .env.example .env
-# Redigera .env med dina värden
+# 1. Konfigurera environment utan att skriva över en befintlig .env
+# Följ docs/LOCAL_DEVELOPMENT.md för säker initiering och Podman machine-alternativ.
 
-# 2. Bygg och starta alla services
+# 2. Validera och bygg
+export WEB_PORT=8000
+make config
+make build
+
+# 3. Starta databaser, kör migrations och samla statiska filer
+podman-compose -p siem -f podman-compose.yaml up -d postgres redis
+podman-compose -p siem -f podman-compose.yaml run -T --rm web python manage.py migrate --noinput
+podman-compose -p siem -f podman-compose.yaml run -T --rm web python manage.py collectstatic --noinput
 make up
-
-# 3. Kör migrations och skapa superuser
-make migrate
+make check
 make superuser
 
-# 4. Seed demo-data (valfritt)
-make seed
+# 4. Kör tester
+make test
 
 # 5. Öppna http://localhost:8000
 ```
+
+Se [Local development baseline](docs/LOCAL_DEVELOPMENT.md) för testresultat,
+kända begränsningar och körning med en remote Podman machine.
+Det lokala projektet `siem` använder port 8000; verifieringsprojektet
+`siem-phase0` använder port 18080 och separata volymer.
 
 ## Makefile kommandon
 

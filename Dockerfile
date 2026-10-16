@@ -6,7 +6,7 @@ COPY package.json package-lock.json* ./
 RUN npm ci
 
 # Copy only what Tailwind needs
-COPY tailwind.config.* postcss.config.* ./
+COPY tailwind.config.js ./
 COPY templates ./templates
 COPY apps ./apps
 COPY static ./static
@@ -41,11 +41,6 @@ RUN useradd -m -u 1000 appuser && \
     chown -R appuser:appuser /app
 
 USER appuser
-
-RUN python manage.py collectstatic --noinput --clear || true
-
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-  CMD curl -f http://localhost:8000/health/ || exit 1
 
 EXPOSE 8000
 CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "4", "--timeout", "120"]

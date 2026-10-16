@@ -1,4 +1,6 @@
-.PHONY: help up down restart build migrate superuser seed shell test lint format logs clean dev env-check
+COMPOSE ?= podman-compose -p siem -f podman-compose.yaml
+
+.PHONY: help up down restart build config check migrate superuser seed shell test lint format logs clean dev env-check
 
 help:
 	@echo "Firewall Report Center - Makefile commands"
@@ -7,6 +9,8 @@ help:
 	@echo "  make down        - Stop all containers"
 	@echo "  make restart     - Restart all containers"
 	@echo "  make build       - Build containers"
+	@echo "  make config      - Validate Compose without printing environment values"
+	@echo "  make check       - Run Django system checks"
 	@echo "  make migrate     - Run Django migrations"
 	@echo "  make superuser   - Create Django superuser"
 	@echo "  make seed        - Load demo data"
@@ -20,66 +24,70 @@ help:
 	@echo "  make env-check   - Audit .env against .env.example"
 
 up:
-	podman-compose up -d
-	@echo "Waiting for services to be ready..."
-	@sleep 5
-	@echo "Services started! Access at http://localhost:8000"
+	$(COMPOSE) up -d
+	@echo "First startup: run make migrate and make collectstatic. See docs/LOCAL_DEVELOPMENT.md for the project and URL."
 
 down:
-	podman-compose down
+	$(COMPOSE) down
 
 restart: down up
 
 build:
-	podman-compose build
+	$(COMPOSE) build
+
+config:
+	$(COMPOSE) config -q
+
+check:
+	$(COMPOSE) exec -T web python manage.py check
 
 migrate:
-	podman-compose exec web python manage.py migrate
+	$(COMPOSE) exec -T web python manage.py migrate --noinput
 
 makemigrations:
-	podman-compose exec web python manage.py makemigrations
+	$(COMPOSE) exec web python manage.py makemigrations
 
 superuser:
-	podman-compose exec web python manage.py createsuperuser
+	$(COMPOSE) exec web python manage.py createsuperuser
 
 seed:
-	podman-compose exec web python manage.py seed_data
+	$(COMPOSE) exec web python manage.py seed_data
 
 shell:
-	podman-compose exec web python manage.py shell
+	$(COMPOSE) exec web python manage.py shell
 
 test:
-	podman-compose exec web python manage.py test
+	$(COMPOSE) exec -T web python manage.py test --noinput
 
 lint:
-	podman-compose exec web ruff check .
-	podman-compose exec web black --check .
+	$(COMPOSE) exec web ruff check .
+	$(COMPOSE) exec web black --check .
 
 format:
-	podman-compose exec web black .
-	podman-compose exec web ruff check --fix .
+	$(COMPOSE) exec web black .
+	$(COMPOSE) exec web ruff check --fix .
 
 logs:
-	podman-compose logs -f
+	$(COMPOSE) logs -f
 
 logs-web:
-	podman-compose logs -f web
+	$(COMPOSE) logs -f web
 
 logs-worker:
-	podman-compose logs -f celery-worker
+	$(COMPOSE) logs -f celery-worker
 
 clean:
-	podman-compose down -v
+	$(COMPOSE) down -v
 	@echo "All containers and volumes removed"
 
 dev:
-	podman-compose up web
+	$(COMPOSE) up web
 
 collectstatic:
-	podman-compose exec web python manage.py collectstatic --noinput
+	$(COMPOSE) exec -T web python manage.py collectstatic --noinput
 
 env-check:
-	python scripts/env_audit.py
+	python3 scripts/env_audit.py
 
 # Local development without containers
 local-install:
@@ -91,8 +99,8 @@ local-dev:
 
 # Database operations
 db-backup:
-	podman-compose exec postgres pg_dump -U firewall_user firewall_db > backup_$$(date +%Y%m%d_%H%M%S).sql
+	$(COMPOSE) exec postgres pg_dump -U firewall_user firewall_db > backup_$$(date +%Y%m%d_%H%M%S).sql
 
 db-restore:
 	@read -p "Enter backup file: " backup; \
-	podman-compose exec -T postgres psql -U firewall_user firewall_db < $$backup
+	$(COMPOSE) exec -T postgres psql -U firewall_user firewall_db < $$backup

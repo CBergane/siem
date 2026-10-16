@@ -4,11 +4,11 @@ import json
 import time
 from unittest import mock
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.ingest.authentication import TIMESTAMP_SKEW_SECONDS
-from apps.logs.models import ServiceSnapshot, InventorySnapshot
+from apps.logs.models import SecurityLog, ServiceSnapshot, InventorySnapshot
 from apps.organizations.models import APIKey, Agent, Organization
 
 
@@ -45,7 +45,8 @@ class AgentSignatureTests(TestCase):
             "HTTP_X_SIGNATURE": sig,
         }
 
-    @mock.patch("apps.ingest.views.enrich_log_with_geoip.delay")
+    @override_settings(ENABLE_GEO_LOOKUP=True)
+    @mock.patch("apps.logs.tasks.enrich_log_with_geoip.delay")
     def test_valid_request(self, mock_geoip_delay):
         response = self.client.post(
             self.url,
@@ -54,9 +55,12 @@ class AgentSignatureTests(TestCase):
             **self._headers(),
         )
         self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.json()["logs_created"], 1)
+        log = SecurityLog.objects.get(organization=self.organization)
+        self.assertEqual(log.src_ip, "10.0.0.1")
         self.agent.refresh_from_db()
         self.assertIsNotNone(self.agent.last_seen_at)
-        mock_geoip_delay.assert_called()
+        mock_geoip_delay.assert_called_once_with(str(log.pk))
 
     def test_unknown_agent(self):
         response = self.client.post(
@@ -102,6 +106,9 @@ class AgentSignatureTests(TestCase):
             **self._headers(signature=bad_signature),
         )
         self.assertEqual(response.status_code, 401)
+        self.assertFalse(SecurityLog.objects.exists())
+        self.agent.refresh_from_db()
+        self.assertIsNone(self.agent.last_seen_at)
 
     def test_expired_timestamp(self):
         old_ts = int(time.time()) - (TIMESTAMP_SKEW_SECONDS + 10)

@@ -207,7 +207,7 @@ GEOIP_ASN_DB = GEOIP_DB_DIR / "GeoLite2-ASN.mmdb"
 # CELERY CONFIGURATION
 # ==============================================================================
 
-CELERY_BROKER_URL = 'redis://localhost:6379/0'
+CELERY_BROKER_URL = env('CELERY_BROKER_URL', default='redis://redis:6379/0')
 CELERY_RESULT_BACKEND = 'django-db'
 CELERY_CACHE_BACKEND = 'django-cache'
 CELERY_ACCEPT_CONTENT = ['json']
@@ -250,5 +250,10 @@ CELERY_BEAT_SCHEDULE = {
         'options': {
             'expires': 60.0,  # Task expires after 60 seconds if not picked up
         }
+    },
+    'prune-inventory-snapshots': {
+        'task': 'logs.prune_inventory_snapshots',
+        'schedule': crontab(hour=3, minute=30),
+        'args': (30,),
     },
 }
