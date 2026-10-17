@@ -191,13 +191,23 @@ Final verification results are recorded in the phase's
   Defining whether disabled organizations should lose settings/guide access
   requires a policy decision; this phase preserves existing behavior.
 
-## Separate security task: Django admin authorization (Phase 1A.5)
+## Django Admin authorization (Phase 1A.5 — approved policy)
 
-- Django admin uses staff status and Django model permissions, independently of
-  organization memberships. The organization and alert admin registrations do
-  not add tenant scoping; demotion or revocation of a membership does not revoke
-  separately granted admin access. Decide whether admin is restricted to global
-  operators or needs tenant-scoped authorization, and test that policy.
+- Retain the existing trusted-staff delegation model. Django Admin is reserved
+  for trusted platform administrators: active staff with deliberately granted
+  Django model permissions, and active staff superusers.
+- Organization owner/admin roles must never automatically grant Django Admin
+  access. Organization administrators use SIEM's organization interface.
+- Django model permissions, including group grants, are global and are not
+  tenant-scoped. Membership demotion or revocation does not revoke these grants.
+- Treat `users.change_user` as highly privileged: the current user admin allows
+  privilege escalation, including self-elevation, through this permission.
+- Future hardening requirements are a staff/group permission inventory, MFA
+  enforcement for admin access, and protection against self-elevation and
+  unauthorized privilege grants. These are not implemented in Phase 1A.5.
 
-This remains a follow-up authorization concern. No Django admin code is changed
-in Phase 1A.4.
+No membership-based admin bypass was confirmed. Production authorization remains
+unchanged; Phase 1A.5 does not introduce superuser-only admin access. All ten new
+admin regression/characterization tests are retained. See the
+[audit report](superpowers/plans/2026-10-17-django-admin-security-audit.md) for
+the tested boundaries, verification commands and results.
