@@ -21,6 +21,15 @@ from apps.logs.services.server_discovery import ServerDiscoveryService
 logger = logging.getLogger(__name__)
 
 
+def _check_source_allowed(request, source_type):
+    allowed_sources = request.api_key.allowed_sources
+    if allowed_sources and source_type not in allowed_sources:
+        return JsonResponse({
+            'error': f'Source type "{source_type}" not allowed for this API key',
+            'allowed_sources': allowed_sources
+        }, status=403)
+
+
 def _determine_action_severity(status_code):
     """Helper function to determine action and severity from status code."""
     if status_code >= 500:
@@ -45,6 +54,9 @@ def _determine_action_severity(status_code):
 @agent_signature_required
 def ingest_haproxy(request):
     """Ingest endpoint för HAProxy logs."""
+    source_error = _check_source_allowed(request, 'haproxy')
+    if source_error is not None:
+        return source_error
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
@@ -121,6 +133,9 @@ def ingest_haproxy(request):
 @agent_signature_required
 def ingest_nginx(request):
     """Ingest endpoint för Nginx logs."""
+    source_error = _check_source_allowed(request, 'nginx')
+    if source_error is not None:
+        return source_error
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
@@ -196,6 +211,9 @@ def ingest_nginx(request):
 @agent_signature_required
 def ingest_crowdsec(request):
     """Ingest endpoint för CrowdSec decisions."""
+    source_error = _check_source_allowed(request, 'crowdsec')
+    if source_error is not None:
+        return source_error
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
@@ -269,6 +287,9 @@ def ingest_crowdsec(request):
 @agent_signature_required
 def ingest_fail2ban(request):
     """Ingest endpoint för Fail2ban logs."""
+    source_error = _check_source_allowed(request, 'fail2ban')
+    if source_error is not None:
+        return source_error
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
@@ -346,17 +367,13 @@ def ingest_generic(request):
     """
     try:
         organization = request.organization
-        api_key = request.api_key
-        
         data = json.loads(request.body)
         source_type = data.get('source_type', 'unknown')
         server_name = data.get('server_name', 'unknown')
         
-        if api_key.allowed_sources and source_type not in api_key.allowed_sources:
-            return JsonResponse({
-                'error': f'Source type "{source_type}" not allowed for this API key',
-                'allowed_sources': api_key.allowed_sources
-            }, status=403)
+        source_error = _check_source_allowed(request, source_type)
+        if source_error is not None:
+            return source_error
         
         parser_map = {
             'haproxy': HAProxyParser(),

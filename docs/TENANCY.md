@@ -79,6 +79,38 @@ pc run --rm --no-deps -T web python manage.py test --noinput
 - UI actions are scoped to the organization linked to the authenticated user.
 - Cross-org access is not allowed.
 
+## Ingestion authorization (Phase 1B.2)
+
+All seven ingestion routes require an active, unexpired API key with
+`can_ingest=True`, an active and non-deleted organization, and valid agent
+authentication within that organization. Revoked ingestion permission and
+inactive or soft-deleted organizations return 403. Existing key/agent
+deactivation and soft-deletion checks remain in force.
+
+The dedicated HAProxy, Nginx, CrowdSec and Fail2ban routes and generic `/log/`
+route enforce the same `allowed_sources` policy: an empty list is unrestricted;
+a nonempty list must contain the actual source. Dedicated routes use their
+fixed source, regardless of any `source_type` supplied in the body. Both
+inventory routes require ingestion permission and agent authentication without
+applying the log-source list or introducing inventory permissions.
+
+Rejected requests do not update API-key usage or agent `last_seen_at`.
+Accepted responses update usage and retain the existing five-minute interval
+for agent activity writes. HMAC construction, timestamp checks and agent
+scripts are unchanged; replay resistance and rate limiting remain unresolved.
+
+Using the `pc` function linked above, rebuild the image before checking the
+current source against local PostgreSQL:
+
+```bash
+pc build web
+pc run --rm --no-deps -T web python manage.py test apps.ingest --noinput
+pc run --rm --no-deps -T web python manage.py test --noinput
+pc run --rm --no-deps -T web python manage.py check
+pc run --rm --no-deps -T web python manage.py makemigrations --check --dry-run --noinput
+git diff --check
+```
+
 ## Organization settings authorization (Phase 1A.4)
 
 Audited baseline: `005ecd9`, branch `refactor/siem-modernization`.

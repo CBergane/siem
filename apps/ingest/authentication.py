@@ -75,21 +75,24 @@ def api_key_required(view_func):
             }, status=401)
         
         # Kolla om org är aktiv
-        if not api_key.organization.is_active:
+        if not api_key.organization.is_active or api_key.organization.deleted_at is not None:
             return JsonResponse({
                 'error': 'Organization is not active'
             }, status=403)
-        
-        # Uppdatera usage stats
-        api_key.last_used_at = timezone.now()
-        api_key.total_requests += 1
-        api_key.save(update_fields=['last_used_at', 'total_requests'])
+
+        if not api_key.can_ingest:
+            return JsonResponse({'error': 'Ingestion not allowed for this API key'}, status=403)
         
         # Lägg till på request
         request.api_key = api_key
         request.organization = api_key.organization
         
-        return view_func(request, *args, **kwargs)
+        response = view_func(request, *args, **kwargs)
+        if response.status_code < 400:
+            api_key.last_used_at = timezone.now()
+            api_key.total_requests += 1
+            api_key.save(update_fields=['last_used_at', 'total_requests'])
+        return response
     
     return wrapper
 
@@ -148,11 +151,12 @@ def agent_signature_required(view_func):
         if not hmac.compare_digest(expected_signature, signature_header):
             return JsonResponse({"error": "Invalid signature"}, status=401)
 
-        now = timezone.now()
-        if agent.last_seen_at is None or now - agent.last_seen_at > timedelta(minutes=5):
-            agent.last_seen_at = now
-            agent.save(update_fields=["last_seen_at"])
-
-        return view_func(request, *args, **kwargs)
+        response = view_func(request, *args, **kwargs)
+        if response.status_code < 400:
+            now = timezone.now()
+            if agent.last_seen_at is None or now - agent.last_seen_at > timedelta(minutes=5):
+                agent.last_seen_at = now
+                agent.save(update_fields=["last_seen_at"])
+        return response
 
     return wrapper
