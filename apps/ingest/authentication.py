@@ -26,6 +26,10 @@ def api_key_required(view_func):
     """
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):
+        # V2 ingestion requires durable replay admission and receipts first.
+        if request.headers.get("X-HMAC-Version", "1") != "1":
+            return JsonResponse({"error": "Unsupported HMAC version"}, status=400)
+
         api_key_value = None
         
         # Try X-API-Key header first (forwarder scripts)

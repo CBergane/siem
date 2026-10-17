@@ -3,13 +3,16 @@ import hmac
 import json
 import time
 from datetime import timedelta
+from io import BytesIO
 from unittest import mock
 
+from django.core.handlers.asgi import ASGIRequest
 from django.test import TestCase, override_settings
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
 
 from apps.ingest.authentication import TIMESTAMP_SKEW_SECONDS
+from apps.ingest.hmac_v2 import sign_v2
 from apps.logs.models import SecurityLog, ServiceSnapshot, InventorySnapshot
 from apps.organizations.models import APIKey, Agent, Organization
 
@@ -285,7 +288,7 @@ class IngestionAuthorizationTests(TestCase):
             ("ingest_inventory", {"payload": {"hostname": "host-01"}}, InventorySnapshot, 202),
         ]
 
-    def _post(self, case, *, bearer=False, agent=None, secret=None, signature=None):
+    def _post(self, case, *, bearer=False, agent=None, secret=None, signature=None, version=None):
         body = json.dumps(case[1]).encode()
         headers = {
             "HTTP_X_AGENT_ID": (agent or self.agent).agent_id,
@@ -298,6 +301,8 @@ class IngestionAuthorizationTests(TestCase):
             headers["HTTP_AUTHORIZATION"] = f"Bearer {self.api_key_value}"
         else:
             headers["HTTP_X_API_KEY"] = self.api_key_value
+        if version is not None:
+            headers["HTTP_X_HMAC_VERSION"] = version
         return self.client.post(
             reverse(f"ingest:{case[0]}"), data=body, content_type="application/json", **headers,
         )
@@ -333,9 +338,87 @@ class IngestionAuthorizationTests(TestCase):
 
     def test_valid_credentials_with_unrestricted_sources_on_all_routes(self):
         for case in self._cases():
-            for bearer in (False, True):
-                with self.subTest(route=case[0], bearer=bearer):
-                    self._assert_accepted(case, bearer=bearer)
+            for version in (None, "1"):
+                for bearer in (False, True):
+                    with self.subTest(route=case[0], bearer=bearer, version=version):
+                        self._assert_accepted(case, bearer=bearer, version=version)
+
+    def test_unsupported_or_malformed_versions_rejected_before_database_access(self):
+        versions = (
+            "2", "3", "0", "01", "1.0", "+1", "-1", "v1", "", " 1", "1 ",
+            "\t1", "1\t", "1\n", "1\r\n folded", "1\x00", "１",
+            "1,1", "1, 1", "1,2", "2,1", "1" * 1025,
+        )
+        for case in self._cases():
+            for version in versions:
+                with self.subTest(route=case[0], version=version):
+                    before = self._state()
+                    with self.assertNumQueries(0):
+                        response = self._post(case, version=version)
+                    self.assertEqual(response.status_code, 400, response.content)
+                    self.assertEqual(response.json(), {"error": "Unsupported HMAC version"})
+                    self.assertEqual(self._state(), before)
+
+    def test_valid_v2_macs_remain_disabled_on_all_routes(self):
+        for case in self._cases():
+            with self.subTest(route=case[0]):
+                path = reverse(f"ingest:{case[0]}")
+                body = json.dumps(case[1]).encode()
+                headers = {
+                    "X-HMAC-Version": "2",
+                    "X-Agent-Id": self.agent.agent_id,
+                    "X-Timestamp": str(int(time.time())),
+                    "X-Nonce": "a" * 64,
+                    "X-Delivery-Id": "123e4567-e89b-42d3-a456-426614174000",
+                    "X-API-Key": self.api_key_value,
+                }
+                headers["X-Signature"] = sign_v2(
+                    secret=self.agent_secret, method="POST", path=path,
+                    headers=headers.items(), body=body,
+                )
+                before = self._state()
+                with self.assertNumQueries(0):
+                    response = self.client.post(
+                        path, data=body, content_type="application/json", headers=headers,
+                    )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(self._state(), before)
+
+    def test_duplicate_version_headers_rejected_on_all_routes(self):
+        for case in self._cases():
+            path = reverse(f"ingest:{case[0]}")
+            body = json.dumps(case[1]).encode()
+            for first, second in ((b"1", b"1"), (b"1", b"2"), (b"2", b"1"), (b"", b"1")):
+                with self.subTest(route=case[0], versions=(first, second)):
+                    request = ASGIRequest({
+                        "type": "http", "method": "POST", "path": path,
+                        "headers": [
+                            (b"content-type", b"application/json"),
+                            (b"content-length", str(len(body)).encode()),
+                            (b"x-api-key", self.api_key_value.encode()),
+                            (b"x-agent-id", self.agent.agent_id.encode()),
+                            (b"x-timestamp", str(int(time.time())).encode()),
+                            (b"x-signature", hmac.new(
+                                self.agent_secret.encode(), body, hashlib.sha256,
+                            ).hexdigest().encode()),
+                            (b"x-hmac-version", first), (b"X-HMAC-Version", second),
+                        ],
+                    }, BytesIO(body))
+                    before = self._state()
+                    with self.assertNumQueries(0):
+                        response = resolve(path).func(request)
+                    self.assertEqual(response.status_code, 400, response.content)
+                    self.assertEqual(self._state(), before)
+
+    def test_explicit_v1_preserves_signature_and_ingestion_permission_checks(self):
+        for case in self._cases():
+            with self.subTest(route=case[0], check="signature"):
+                self._assert_rejected(case, status=401, version="1", signature="0" * 64)
+        self.api_key.can_ingest = False
+        self.api_key.save(update_fields=["can_ingest"])
+        for case in self._cases():
+            with self.subTest(route=case[0], check="permission"):
+                self._assert_rejected(case, version="1")
 
     def test_revoked_ingestion_permission_on_all_routes(self):
         self.api_key.can_ingest = False
