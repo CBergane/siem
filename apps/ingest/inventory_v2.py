@@ -1,7 +1,7 @@
 """Pure v2 inventory preparation; deliberately disconnected from HTTP and writes.
 
 Callers supply authenticated registry identity and an explicit trusted time.
-The result is not PreparedDelivery: binding persistence is a later phase.
+The result is bound to PreparedDelivery separately in inventory_persistence.
 """
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
