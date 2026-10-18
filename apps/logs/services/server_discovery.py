@@ -13,9 +13,10 @@ class ServerDiscoveryService:
     """
     
     @staticmethod
-    def discover_or_update_server(organization, hostname):
+    def discover_or_update_server(organization, hostname, using=None):
         """
         Discover new server or update last_seen timestamp.
+        Use the supplied database alias throughout; None preserves routing.
         
         Returns: (ServerAlias, created: bool)
         """
@@ -23,7 +24,7 @@ class ServerDiscoveryService:
             return None, False
         
         # Get or create server alias
-        server, created = ServerAlias.objects.get_or_create(
+        server, created = ServerAlias.objects.using(using).get_or_create(
             organization=organization,
             original_hostname=hostname,
             defaults={
@@ -36,7 +37,7 @@ class ServerDiscoveryService:
         
         # Update last_seen if not created
         if not created:
-            server.update_last_seen()
+            server.update_last_seen(using=using)
         
         return server, created
     

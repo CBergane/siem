@@ -84,8 +84,8 @@ class ServerAlias(models.Model):
     def __str__(self):
         return f"{self.display_name} ({self.original_hostname})"
     
-    def update_last_seen(self):
+    def update_last_seen(self, using=None):
         """Update last_seen timestamp to now."""
         from django.utils import timezone
         self.last_seen = timezone.now()
-        self.save(update_fields=['last_seen'])
+        self.save(using=using, update_fields=['last_seen'])
