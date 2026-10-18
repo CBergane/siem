@@ -42,7 +42,7 @@ def _finite_float(value):
     return number
 
 
-def _load_json(raw_body):
+def _load_json(raw_body, *, allow_array=False):
     if len(raw_body) > 1048576:
         raise InventoryValidationError("payload_too_large")
     try:
@@ -64,7 +64,7 @@ def _load_json(raw_body):
                 value.encode("utf-8")
     except (ValueError, UnicodeError, RecursionError, OverflowError):
         raise InventoryValidationError() from None
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) and not (allow_array and isinstance(data, list)):
         raise InventoryValidationError()
     return data
 
