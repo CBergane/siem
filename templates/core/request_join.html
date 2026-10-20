@@ -1,93 +1,75 @@
 {% extends "base.html" %}
-{% block title %}Request to join{% endblock %}
+{% load static %}
+{% block title %}Request access — Firewall Report Center{% endblock %}
+{% block body_class %}frc-auth{% endblock %}
+{% block extra_head %}<link href="{% static 'css/public-auth.css' %}" rel="stylesheet">{% endblock %}
 
-{% block content %}
-<div class="max-w-2xl mx-auto space-y-6">
-  <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 md:p-8 card-hover">
-    <div class="flex items-start justify-between gap-4">
-      <div>
-        <h1 class="text-2xl md:text-3xl font-bold text-white flex items-center gap-2">
-          <i data-lucide="user-plus" class="w-6 h-6 text-blue-400"></i>
-          Request to join
-        </h1>
-        <p class="text-gray-400 mt-2">
-          Send a request and we’ll review it. Only one active request per email.
-        </p>
-      </div>
+{% block nav %}
+<a href="#access-content" class="auth-skip">Skip to content</a>
+{% if user.is_authenticated %}
+  {{ block.super }}
+{% else %}
+<header class="auth-header">
+  <a href="{% url 'landing' %}" class="auth-brand" aria-label="Firewall Report Center home">
+    <span class="auth-mark">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+        <path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" />
+      </svg>
+    </span>
+    <span>FRC <span class="auth-brand-name">Firewall Report Center</span></span>
+  </a>
+  <nav aria-label="Public navigation">
+    <a href="{% url 'landing' %}">Home</a>
+    <a href="{% url 'login' %}">Sign in</a>
+  </nav>
+</header>
+{% endif %}
+{% endblock %}
 
-      <a href="/login/" class="px-3 py-2 rounded-lg text-sm font-medium bg-slate-700/60 text-gray-200 hover:bg-slate-700 transition-colors">
-        <i data-lucide="log-in" class="w-4 h-4 inline mr-1"></i>
-        Login
-      </a>
-    </div>
+{% block main %}
+<main id="access-content" tabindex="-1" class="auth-main">
+  {% for message in messages %}
+    <p class="auth-notice{% if message.level == DEFAULT_MESSAGE_LEVELS.ERROR %} auth-error{% endif %}" role="{% if message.level == DEFAULT_MESSAGE_LEVELS.ERROR %}alert{% else %}status{% endif %}">{{ message }}</p>
+  {% endfor %}
+  <div class="auth-card">
+    <p class="auth-kicker">Firewall Report Center</p>
+    <h1>Request access</h1>
+    <p class="auth-intro">Tell us what you need access to. We’ll review your request and get back to you using the email address you provide.</p>
+    <p class="auth-notice">Submitting a request does not automatically create an account or grant organization membership.</p>
+    <p class="auth-help">Only one pending request per email. Email is required; all other fields are optional.</p>
 
-    <div class="mt-6">
+    <form method="post" class="auth-form">
+      {% csrf_token %}
       {% if form.non_field_errors %}
-        <div class="mb-4 p-3 rounded-lg border border-red-800/40 bg-red-900/20 text-red-200 text-sm">
-          {{ form.non_field_errors }}
-        </div>
+        <div class="auth-notice auth-error" role="alert">{{ form.non_field_errors }}</div>
       {% endif %}
-
-      <form method="post" class="space-y-5">
-        {% csrf_token %}
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div class="md:col-span-2">
-            <label class="block text-sm font-medium text-gray-300 mb-2">
-              {{ form.email.label }}
-            </label>
-            {{ form.email }}
-            {% if form.email.errors %}
-              <p class="mt-2 text-sm text-red-300">{{ form.email.errors|striptags }}</p>
-            {% endif %}
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-gray-300 mb-2">
-              {{ form.full_name.label }}
-            </label>
-            {{ form.full_name }}
-            {% if form.full_name.errors %}
-              <p class="mt-2 text-sm text-red-300">{{ form.full_name.errors|striptags }}</p>
-            {% endif %}
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-gray-300 mb-2">
-              {{ form.company.label }}
-            </label>
-            {{ form.company }}
-            {% if form.company.errors %}
-              <p class="mt-2 text-sm text-red-300">{{ form.company.errors|striptags }}</p>
-            {% endif %}
-          </div>
-          <div class="md:col-span-2">
-            <label class="block text-sm font-medium text-gray-300 mb-2">
-              {{ form.message.label }}
-            </label>
-            {{ form.message }}
-            {% if form.message.errors %}
-              <p class="mt-2 text-sm text-red-300">{{ form.message.errors|striptags }}</p>
-            {% endif %}
-            <p class="mt-2 text-xs text-gray-500">
-              Tip: Include what organization/server you need access to.
-            </p>
-          </div>
+      <div class="auth-fields">
+        {% for field in form %}
+        <div class="auth-field{% if field.name == 'email' or field.name == 'message' %} auth-field-wide{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required and field.name != 'message' %} (optional){% endif %}</label>
+          {% if field.name == 'message' %}
+            <textarea name="{{ field.html_name }}" id="{{ field.id_for_label }}" rows="5"
+                      aria-describedby="{{ field.id_for_label }}_help{% if field.errors %} {{ field.id_for_label }}_errors{% endif %}"{% if field.errors %} aria-invalid="true"{% endif %}>{{ field.value|default_if_none:'' }}</textarea>
+          {% else %}
+            <input type="{{ field.field.widget.input_type }}" name="{{ field.html_name }}" id="{{ field.id_for_label }}"
+                   value="{{ field.value|default_if_none:'' }}" autocomplete="{{ field.field.widget.attrs.autocomplete }}"
+                   {% if field.field.max_length %}maxlength="{{ field.field.max_length }}"{% endif %}{% if field.field.required %} required{% endif %}
+                   aria-describedby="{{ field.id_for_label }}_help{% if field.errors %} {{ field.id_for_label }}_errors{% endif %}"{% if field.errors %} aria-invalid="true"{% endif %}>
+          {% endif %}
+          <p id="{{ field.id_for_label }}_help" class="auth-help">{% if field.help_text %}{{ field.help_text }}{% elif field.name == 'email' %}Use an address where we can contact you about your request.{% elif field.name == 'full_name' %}How you’d like us to address you.{% elif field.name == 'company' %}Your company or organization, if applicable.{% else %}Include the organization or server you need access to. Do not include passwords or API keys.{% endif %}</p>
+          {% if field.errors %}
+            <div id="{{ field.id_for_label }}_errors" class="auth-field-error" role="alert">{{ field.errors }}</div>
+          {% endif %}
         </div>
-
-        <div class="pt-2 flex items-center justify-between gap-3">
-          <a href="/" class="text-sm text-gray-400 hover:text-gray-200 transition-colors">
-            ← Back
-          </a>
-
-          <button type="submit"
-                  class="px-5 py-2.5 rounded-lg font-semibold text-white gradient-bg card-hover">
-            <i data-lucide="send" class="w-4 h-6 inline mr-1"></i>
-            Send request
-          </button>
-        </div>
-      </form>
-    </div>
+        {% endfor %}
+      </div>
+      <button type="submit" class="auth-button">Send request</button>
+    </form>
+    <p class="auth-afterword">Already have access? <a href="{% url 'login' %}">Sign in</a></p>
   </div>
-</div>
+</main>
+{% endblock %}
+
+{% block footer %}
+<footer class="auth-footer"><a href="{% url 'landing' %}">← Back to Firewall Report Center</a></footer>
 {% endblock %}
