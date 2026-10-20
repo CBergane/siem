@@ -1,113 +1,235 @@
 {% extends "base.html" %}
+{% load static %}
 
-{% block title %}Welcome - Firewall Report Center{% endblock %}
+{% block title %}Firewall Report Center — Security event visibility{% endblock %}
+{% block body_class %}frc-landing bg-slate-950 text-slate-100 min-h-screen{% endblock %}
+{% block extra_head %}<link href="{% static 'css/public-landing.css' %}" rel="stylesheet">{% endblock %}
 
-{% block content %}
-<div class="space-y-6">
-  <!-- Header (dashboard-känsla) -->
-  <div class="flex items-center justify-between animate-slide-in mb-2">
-    <div>
-      <h1 class="text-3xl font-bold text-white mb-2">Firewall Report Center</h1>
-      <p class="text-gray-400">
-        Log ingestion • Alert rules • Multi-tenant organizations
-      </p>
-    </div>
-
-    <div class="flex items-center space-x-3">
-      {% if user.is_authenticated %}
-        <a href="{% url 'dashboard:overview' %}"
-           class="px-4 py-2 rounded-lg gradient-bg text-white font-medium card-hover">
-          <i data-lucide="layout-dashboard" class="w-4 h-4 inline mr-1"></i> Dashboard
-        </a>
-
-      {% endif %}
-    </div>
+{% block nav %}
+<a href="#public-content" class="public-skip">Skip to content</a>
+{% if user.is_authenticated %}
+  {{ block.super }}
+{% else %}
+<header class="border-b border-slate-800">
+  <div class="public-container relative flex min-h-20 items-center justify-between gap-6 py-4">
+    <a href="{% url 'landing' %}" class="flex min-h-11 items-center gap-3" aria-label="Firewall Report Center home">
+      <span class="flex h-10 w-10 items-center justify-center rounded-lg border border-blue-400/30 bg-blue-400/10 text-blue-300">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+          <path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+      </span>
+      <span class="text-xl font-semibold tracking-tight">FRC</span>
+      <span class="hidden border-l border-slate-700 pl-3 text-sm text-slate-300 xl:block">Firewall Report Center</span>
+    </a>
+    <nav aria-label="Public navigation" class="hidden items-center gap-2 lg:flex">
+      <a href="#platform" class="public-nav-link">Platform</a>
+      <a href="#features" class="public-nav-link">Capabilities</a>
+      <a href="#how" class="public-nav-link">How it works</a>
+      <a href="{% url 'login' %}" class="public-nav-link">Sign in</a>
+      <a href="{% url 'request_join' %}" class="public-button public-button-primary ml-3">Request access</a>
+    </nav>
+    <details class="public-mobile-menu lg:hidden">
+      <summary class="public-button public-button-secondary cursor-pointer">Menu</summary>
+      <nav aria-label="Public mobile navigation" class="public-panel absolute right-6 top-full z-50 flex flex-col p-3">
+        <a href="#platform" class="public-nav-link">Platform</a>
+        <a href="#features" class="public-nav-link">Capabilities</a>
+        <a href="#how" class="public-nav-link">How it works</a>
+        <a href="{% url 'login' %}" class="public-nav-link">Sign in</a>
+        <a href="{% url 'request_join' %}" class="public-button public-button-primary mt-2">Request access</a>
+      </nav>
+    </details>
   </div>
-
-  <!-- Stats cards (dashboard-stil) -->
-  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-slide-in anim-delay-50">
-    <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 card-hover">
-      <p class="text-gray-400 text-sm mb-2"><i data-lucide="building" class="w-4 h-4 inline mr-1"></i> Organizations</p>
-      <p class="text-3xl font-bold text-white">{{ stats.organizations|default:0 }}</p>
-    </div>
-
-    <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 card-hover">
-      <p class="text-gray-400 text-sm mb-2"><i data-lucide="server" class="w-4 h-4 inline mr-1"></i> Servers</p>
-      <p class="text-3xl font-bold text-white">{{ stats.servers|default:0 }}</p>
-    </div>
-
-    <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 card-hover">
-      <p class="text-gray-400 text-sm mb-2"><i data-lucide="shield-alert" class="w-4 h-4 inline mr-1"></i> Blocked (30d)</p>
-      <p class="text-3xl font-bold text-green-400">{{ stats.threats_blocked|default:0 }}</p>
-    </div>
-
-    <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 card-hover">
-      <p class="text-gray-400 text-sm mb-2"><i data-lucide="activity" class="w-4 h-4 inline mr-1"></i> Uptime / RT</p>
-      <p class="text-xl font-semibold text-white">
-        {{ stats.uptime|default:"99.9" }}% <span class="text-gray-500 mx-1">•</span> {{ stats.response_time|default:"50" }}ms
-      </p>
-    </div>
-  </div>
-
-  <!-- Features -->
-  <div id="features" class="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-slide-in anim-delay-100">
-    <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 card-hover">
-      <h3 class="text-lg font-semibold text-white mb-2">
-        <i data-lucide="plug-zap" class="w-5 h-5 inline mr-2 text-blue-400"></i> Ingest API
-      </h3>
-      <p class="text-gray-400 text-sm">Push logs via REST with org API keys and consistent parsing.</p>
-    </div>
-
-    <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 card-hover">
-      <h3 class="text-lg font-semibold text-white mb-2">
-        <i data-lucide="shield-check" class="w-5 h-5 inline mr-2 text-green-400"></i> Rules + History
-      </h3>
-      <p class="text-gray-400 text-sm">Alert rules generate history and can notify configured channels.</p>
-    </div>
-
-    <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 card-hover">
-      <h3 class="text-lg font-semibold text-white mb-2">
-        <i data-lucide="users" class="w-5 h-5 inline mr-2 text-purple-400"></i> Multi-tenant
-      </h3>
-      <p class="text-gray-400 text-sm">Organizations and members keep customers cleanly separated.</p>
-    </div>
-  </div>
-
-  <!-- How it works -->
-  <div id="how" class="bg-slate-800 border border-slate-700 rounded-xl p-6 card-hover animate-slide-in anim-delay-150">
-    <h3 class="text-lg font-semibold text-white mb-4">
-      <i data-lucide="workflow" class="w-5 h-5 inline mr-2 text-cyan-400"></i> How it works
-    </h3>
-
-    <ol class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-      <li class="bg-slate-700/40 rounded-lg p-4 border border-slate-600">
-        <div class="font-semibold text-white mb-1">1) Ingest</div>
-        <div class="text-gray-400">Agents/firewalls send events to the ingest endpoint.</div>
-      </li>
-      <li class="bg-slate-700/40 rounded-lg p-4 border border-slate-600">
-        <div class="font-semibold text-white mb-1">2) Normalize</div>
-        <div class="text-gray-400">Parse fields and enrich with org/source metadata.</div>
-      </li>
-      <li class="bg-slate-700/40 rounded-lg p-4 border border-slate-600">
-        <div class="font-semibold text-white mb-1">3) Alert</div>
-        <div class="text-gray-400">Rules trigger history + notifications to channels.</div>
-      </li>
-    </ol>
-  </div>
-</div>
+</header>
+{% endif %}
 {% endblock %}
 
+{% block main %}
+<main id="public-content" tabindex="-1">
+  {% if messages %}
+  <div class="public-container pt-6">
+    {% for message in messages %}<p role="status" class="public-panel mb-3 p-4">{{ message }}</p>{% endfor %}
+  </div>
+  {% endif %}
 
-{% block extra_js %}
-<script>
-  // Update clock in the landing snapshot
-  function updateLandingTime() {
-    const now = new Date();
-    const time = now.toTimeString().split(' ')[0];
-    const el = document.getElementById('landing-time');
-    if (el) el.textContent = time;
-  }
-  updateLandingTime();
-  setInterval(updateLandingTime, 1000);
-</script>
+  <section class="public-container grid items-center gap-12 py-16 md:py-24 lg:grid-cols-5 lg:gap-16" aria-labelledby="hero-heading">
+    <div class="lg:col-span-3">
+      <p class="public-kicker">Firewall Report Center</p>
+      <h1 id="hero-heading" class="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl lg:text-6xl">Bring your security logs into one place.</h1>
+      <p class="public-copy mt-6 max-w-2xl text-lg">Collect logs from HAProxy, Nginx, CrowdSec and Fail2ban. Filter security events, review alert history and inspect host inventory with organization-based access.</p>
+      <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+        <a href="{% url 'request_join' %}" class="public-button public-button-primary">Request access</a>
+        <a href="#platform" class="public-button public-button-secondary">Explore the platform <span aria-hidden="true">↗</span></a>
+      </div>
+      <p class="mt-5 max-w-xl text-sm leading-relaxed text-slate-400">Access requests are reviewed. Submitting a request does not create an account.</p>
+      <a href="{% url 'login' %}" class="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-blue-300 underline underline-offset-4">Already have access? Sign in</a>
+    </div>
+    <aside class="public-panel p-6 sm:p-8 lg:col-span-2" aria-label="Supported sources and workflow">
+      <p class="text-sm font-medium text-slate-300">The sources you already use</p>
+      <ul class="mt-5 grid grid-cols-2 gap-3 text-center text-sm font-medium">
+        <li class="public-source">HAProxy</li>
+        <li class="public-source">Nginx</li>
+        <li class="public-source">CrowdSec</li>
+        <li class="public-source">Fail2ban</li>
+      </ul>
+      <div class="my-6 flex items-center gap-3 text-xs text-slate-400"><span class="h-px flex-1 bg-slate-700"></span>Ingest API<span class="h-px flex-1 bg-slate-700"></span></div>
+      <p class="text-xl font-semibold tracking-tight">One event workspace.</p>
+      <p class="public-copy mt-3 text-sm">Move from incoming logs to filtered event views, reported host context and count-based alert history.</p>
+      <a href="#preview" class="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-blue-300">See the workspace <span aria-hidden="true">→</span></a>
+    </aside>
+  </section>
+
+  <section id="platform" class="public-section border-y border-slate-800 bg-slate-900/50" aria-labelledby="platform-heading">
+    <div class="public-container">
+      <p class="public-kicker">The platform</p>
+      <h2 id="platform-heading" class="public-heading mt-3">From incoming events to useful context.</h2>
+      <p class="public-copy mt-4 max-w-2xl">A focused workflow for understanding the events your sources report.</p>
+      <div class="mt-10 grid gap-8 md:grid-cols-3 md:gap-10">
+        <div class="border-t border-slate-700 pt-5">
+          <p class="text-sm font-medium text-blue-300">01 / Collect</p>
+          <h3 class="mt-3 text-xl font-semibold">Connect your log sources</h3>
+          <p class="public-copy mt-3 text-sm">Send supported events through the ingest API using organization credentials and a registered agent.</p>
+        </div>
+        <div class="border-t border-slate-700 pt-5">
+          <p class="text-sm font-medium text-blue-300">02 / Investigate</p>
+          <h3 class="mt-3 text-xl font-semibold">Find the relevant events</h3>
+          <p class="public-copy mt-3 text-sm">Filter by source, server, action, severity, IP address and date. Review event trends and available geographic context.</p>
+        </div>
+        <div class="border-t border-slate-700 pt-5">
+          <p class="text-sm font-medium text-blue-300">03 / Review</p>
+          <h3 class="mt-3 text-xl font-semibold">Follow alert history</h3>
+          <p class="public-copy mt-3 text-sm">Inspect triggered count rules and notification outcomes. Acknowledge alerts when your permissions allow.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="public-container public-section" aria-labelledby="features-heading">
+    <p class="public-kicker">Capabilities</p>
+    <h2 id="features-heading" class="public-heading mt-3">The essentials for security event visibility.</h2>
+    <div class="mt-10 grid gap-4 md:grid-cols-2">
+      <article class="public-panel p-6 sm:p-8">
+        <p class="text-sm font-medium text-blue-300">Events</p>
+        <h3 class="mt-3 text-xl font-semibold">Explore security events</h3>
+        <p class="public-copy mt-3">Review paginated event views and narrow the results with supported source, server, action, severity, IP and date filters.</p>
+      </article>
+      <article class="public-panel p-6 sm:p-8">
+        <p class="text-sm font-medium text-blue-300">Alerts</p>
+        <h3 class="mt-3 text-xl font-semibold">Configure count-based alerts</h3>
+        <p class="public-copy mt-3">Set event thresholds, time windows and cooldowns. Review alert history and configure email, Slack or Discord notification channels.</p>
+      </article>
+      <article class="public-panel p-6 sm:p-8">
+        <p class="text-sm font-medium text-blue-300">Inventory</p>
+        <h3 class="mt-3 text-xl font-semibold">Inspect host inventory</h3>
+        <p class="public-copy mt-3">View reported host summaries and snapshot history, including system, service and container information when supplied by the collector.</p>
+      </article>
+      <article class="public-panel p-6 sm:p-8">
+        <p class="text-sm font-medium text-blue-300">Organizations</p>
+        <h3 class="mt-3 text-xl font-semibold">Manage organization ingestion</h3>
+        <p class="public-copy mt-3">Register agents and manage ingestion credentials through organization tools, with management actions governed by existing roles and permissions.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="preview" class="public-section border-y border-slate-800 bg-slate-900/50" aria-labelledby="preview-heading">
+    <div class="public-container">
+      <p class="public-kicker">Inside the workspace</p>
+      <h2 id="preview-heading" class="public-heading mt-3">A clearer view of received events.</h2>
+      <p class="public-copy mt-4 max-w-2xl">Event metrics, timeline views and recent activity bring the reported signals together.</p>
+      <figure class="public-panel mt-10 overflow-hidden" aria-describedby="preview-caption">
+        <figcaption id="preview-caption" class="border-b border-slate-700 bg-slate-800 px-5 py-4 text-sm font-medium text-slate-200">Illustrative preview — synthetic data</figcaption>
+        <div class="p-4 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-lg font-semibold">Security overview</p>
+            <p class="text-xs text-slate-400">Demo environment · Example window: 24 hours</p>
+          </div>
+          <dl class="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div class="public-source"><dt class="text-xs text-slate-300">Total events</dt><dd class="mt-2 text-2xl font-semibold">128</dd></div>
+            <div class="public-source"><dt class="text-xs text-slate-300">High / critical events</dt><dd class="mt-2 text-2xl font-semibold">6</dd></div>
+            <div class="public-source"><dt class="text-xs text-slate-300">Blocked-action events</dt><dd class="mt-2 text-2xl font-semibold">42</dd></div>
+            <div class="public-source"><dt class="text-xs text-slate-300">Unique source IPs</dt><dd class="mt-2 text-2xl font-semibold">18</dd></div>
+          </dl>
+          <div class="mt-5 grid gap-5 lg:grid-cols-2">
+            <div class="public-source min-w-0">
+              <h3 class="text-sm font-medium">Event timeline</h3>
+              <svg class="mt-5 h-auto w-full" viewBox="0 0 480 160" role="img" aria-labelledby="timeline-title timeline-description">
+                <title id="timeline-title">Synthetic event timeline</title>
+                <desc id="timeline-description">Six example hourly buckets from 08:00 to 13:00 contain 8, 12, 7, 18, 15 and 24 events. This is an illustration, not live activity.</desc>
+                <g fill="none" stroke="#334155"><path d="M20 20H460 M20 60H460 M20 100H460 M20 140H460" /></g>
+                <g fill="#60a5fa"><rect x="42" y="100" width="32" height="40" rx="3" /><rect x="112" y="80" width="32" height="60" rx="3" /><rect x="182" y="105" width="32" height="35" rx="3" /><rect x="252" y="50" width="32" height="90" rx="3" /><rect x="322" y="65" width="32" height="75" rx="3" /><rect x="392" y="20" width="32" height="120" rx="3" /></g>
+              </svg>
+              <div class="flex justify-between text-xs text-slate-400" aria-hidden="true"><span>08:00</span><span>13:00</span></div>
+            </div>
+            <div class="public-source min-w-0">
+              <h3 class="text-sm font-medium">Recent log activity</h3>
+              <div class="mt-3 overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <caption class="sr-only">Synthetic examples of received events and their severity</caption>
+                  <thead class="text-xs text-slate-400"><tr><th scope="col" class="py-3 pr-3 font-medium">Source</th><th scope="col" class="py-3 pr-3 font-medium">Action</th><th scope="col" class="py-3 font-medium">Severity</th></tr></thead>
+                  <tbody class="divide-y divide-slate-700">
+                    <tr><td class="py-3 pr-3">Nginx<span class="mt-1 block font-mono text-xs text-slate-400">192.0.2.10</span></td><td class="py-3 pr-3">Deny</td><td class="py-3"><span class="public-badge bg-orange-400/10 text-orange-300">High</span></td></tr>
+                    <tr><td class="py-3 pr-3">Fail2ban<span class="mt-1 block font-mono text-xs text-slate-400">198.51.100.24</span></td><td class="py-3 pr-3">Ban</td><td class="py-3"><span class="public-badge bg-amber-400/10 text-amber-300">Medium</span></td></tr>
+                    <tr><td class="py-3 pr-3">HAProxy<span class="mt-1 block font-mono text-xs text-slate-400">203.0.113.8</span></td><td class="py-3 pr-3">Allow</td><td class="py-3"><span class="public-badge bg-blue-400/10 text-blue-300">Low</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </figure>
+      <p class="mt-4 text-sm text-slate-400">All values and addresses above are examples. No live organization data is shown.</p>
+    </div>
+  </section>
+
+  <section id="how" class="public-container public-section" aria-labelledby="how-heading">
+    <p class="public-kicker">How it works</p>
+    <h2 id="how-heading" class="public-heading mt-3">Connect a source. Build your view.</h2>
+    <ol class="mt-10 grid gap-8 md:grid-cols-3">
+      <li><span class="public-step">1</span><h3 class="mt-5 text-xl font-semibold">Obtain authorized credentials</h3><p class="public-copy mt-3">An authorized organization manager prepares an API key and registered agent credentials.</p></li>
+      <li><span class="public-step">2</span><h3 class="mt-5 text-xl font-semibold">Configure a supported source</h3><p class="public-copy mt-3">Set up a supported collector or send a supported log format through the ingest API.</p></li>
+      <li><span class="public-step">3</span><h3 class="mt-5 text-xl font-semibold">Investigate and configure alerts</h3><p class="public-copy mt-3">Filter received events, inspect host inventory where collected, and configure count-based rules with supported notification channels.</p></li>
+    </ol>
+  </section>
+
+  <section id="architecture" class="public-section border-y border-slate-800 bg-slate-900/50" aria-labelledby="architecture-heading">
+    <div class="public-container grid gap-10 lg:grid-cols-2 lg:gap-16">
+      <div>
+        <p class="public-kicker">Security and access</p>
+        <h2 id="architecture-heading" class="public-heading mt-3">Designed around organization access.</h2>
+        <p class="public-copy mt-5">Clear access boundaries and explicit management permissions support the collection and review of your security events.</p>
+      </div>
+      <dl class="grid gap-6 sm:grid-cols-2">
+        <div><dt class="font-semibold">Organization-scoped views</dt><dd class="public-copy mt-2 text-sm">Application access checks scope event views to the organizations a user can access.</dd></div>
+        <div><dt class="font-semibold">API-key-based ingestion</dt><dd class="public-copy mt-2 text-sm">Ingestion credentials are associated with an organization and its ingestion permissions.</dd></div>
+        <div><dt class="font-semibold">Registered agent signatures</dt><dd class="public-copy mt-2 text-sm">Ingestion validates registered agents and signed request bodies.</dd></div>
+        <div><dt class="font-semibold">Role-specific management</dt><dd class="public-copy mt-2 text-sm">Credential and alert management actions follow their existing role and permission checks.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="access" class="public-container public-section text-center" aria-labelledby="access-heading">
+    <p class="public-kicker">Your next step</p>
+    <h2 id="access-heading" class="public-heading mt-3">Ready to connect your environment?</h2>
+    <p class="public-copy mx-auto mt-4 max-w-xl">Request access for review, or sign in to your existing workspace.</p>
+    <div class="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+      <a href="{% url 'request_join' %}" class="public-button public-button-primary">Request access</a>
+      <a href="{% url 'login' %}" class="public-button public-button-secondary">Sign in</a>
+    </div>
+  </section>
+</main>
+{% endblock %}
+
+{% block footer %}
+<footer class="border-t border-slate-800 py-10">
+  <div class="public-container flex flex-col justify-between gap-6 md:flex-row md:items-start">
+    <div><p class="font-semibold">Firewall Report Center / FRC</p><p class="mt-2 max-w-sm text-sm leading-relaxed text-slate-400">A workspace for received security events, count-based alerts and reported host inventory.</p></div>
+    <nav aria-label="Footer navigation" class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <a href="#platform" class="public-nav-link">Platform</a>
+      <a href="#features" class="public-nav-link">Capabilities</a>
+      <a href="#how" class="public-nav-link">How it works</a>
+      <a href="{% url 'login' %}" class="public-nav-link">Sign in</a>
+      <a href="{% url 'request_join' %}" class="public-nav-link">Request access</a>
+    </nav>
+  </div>
+</footer>
 {% endblock %}

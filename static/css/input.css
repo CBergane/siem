@@ -2,6 +2,40 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .frc-landing .public-container { @apply mx-auto w-full max-w-7xl px-6 lg:px-8; }
+  .frc-landing .public-section { @apply py-16 md:py-20; }
+  .frc-landing .public-kicker { @apply text-xs font-semibold uppercase tracking-widest text-blue-300; }
+  .frc-landing .public-heading { @apply text-3xl font-semibold leading-tight tracking-tight sm:text-4xl; }
+  .frc-landing .public-copy { @apply leading-relaxed text-slate-300; }
+  .frc-landing .public-panel { @apply rounded-xl border border-slate-700 bg-slate-900; }
+  .frc-landing .public-source { @apply rounded-lg border border-slate-700 bg-slate-950 p-4; }
+  .frc-landing .public-nav-link { @apply inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white; }
+  .frc-landing .public-button { @apply inline-flex min-h-11 items-center justify-center gap-3 rounded-lg px-5 py-3 text-sm font-semibold; }
+  .frc-landing .public-button-primary { @apply bg-blue-600 text-white hover:bg-blue-700; }
+  .frc-landing .public-button-secondary { @apply border border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800; }
+  .frc-landing .public-badge { @apply inline-flex rounded-md px-2 py-1 text-xs font-medium; }
+  .frc-landing .public-step { @apply inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 font-mono text-sm text-blue-300; }
+  .frc-landing .public-mobile-menu nav { width: min(18rem, calc(100vw - 3rem)); }
+  .frc-landing .public-mobile-menu summary::marker { content: ""; }
+  .frc-landing .public-mobile-menu summary::-webkit-details-marker { display: none; }
+  .frc-landing .public-mobile-menu[open] summary { @apply border-blue-300; }
+  .frc-landing .public-skip { @apply sr-only; }
+  .frc-landing .public-skip:focus { @apply not-sr-only fixed left-6 top-4 z-50 rounded-lg bg-blue-600 px-5 py-3 text-white; }
+  .frc-landing a:focus-visible,
+  .frc-landing summary:focus-visible { outline: 2px solid #93c5fd; outline-offset: 4px; }
+  .frc-landing section[id] { scroll-margin-top: 2rem; }
+  .frc-landing :where(h1, h2, h3, p, a, dt, dd) { overflow-wrap: anywhere; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .frc-landing *, .frc-landing *::before, .frc-landing *::after {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
 @layer base {
   body {
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
