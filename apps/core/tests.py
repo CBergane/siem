@@ -1,6 +1,5 @@
 import os
 import re
-from unittest import expectedFailure
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -375,18 +374,38 @@ class PublicRequestAccessBehaviorTests(TestCase):
         jr = JoinRequest.objects.get()
         self.assertEqual((jr.full_name, jr.company, jr.message), ("", "", ""))
 
-    # Existing backend defect: core:request_join is unregistered. Keep visible until a separate backend fix.
-    @expectedFailure
     def test_known_backend_defect_duplicate_request_cannot_redirect_to_form(self):
         JoinRequest.objects.create(email="pending@example.com")
         response = self.client.post(reverse("request_join"), {"email": "pending@example.com"}, REMOTE_ADDR="192.0.2.47")
         self.assertRedirects(response, "/request-join/", fetch_redirect_response=False)
+        form_response = self.client.get(response.url)
+        self.assertContains(form_response, "You already have a pending request. We’ll get back to you.")
+        self.assertEqual([message.level for message in form_response.context["messages"]], [message_levels.INFO])
+        self.assertEqual(JoinRequest.objects.count(), 1)
+        self.assertEqual(get_user_model().objects.count(), 0)
+        self.assertEqual(Organization.objects.count(), 0)
+        self.assertEqual(OrganizationMember.objects.count(), 0)
+        self.assertIsNone(cache.get("joinreq-ip:192.0.2.47"))
+        self.notification.assert_not_called()
 
-    @expectedFailure
     def test_known_backend_defect_rate_limited_request_cannot_redirect_to_form(self):
-        cache.set("joinreq-ip:192.0.2.48", True, timeout=60)
-        response = self.client.post(reverse("request_join"), {"email": "limited@example.com"}, REMOTE_ADDR="192.0.2.48")
+        with mock.patch("time.time", return_value=1000) as clock:
+            cache.set("joinreq-ip:192.0.2.48", True, timeout=60)
+            clock.return_value = 1020
+            response = self.client.post(reverse("request_join"), {"email": "limited@example.com"}, REMOTE_ADDR="192.0.2.48")
+            clock.return_value = 1059
+            self.assertTrue(cache.get("joinreq-ip:192.0.2.48"))
+            clock.return_value = 1060
+            self.assertIsNone(cache.get("joinreq-ip:192.0.2.48"))
         self.assertRedirects(response, "/request-join/", fetch_redirect_response=False)
+        form_response = self.client.get(response.url)
+        self.assertContains(form_response, "Too many requests. Try again in a minute.")
+        self.assertEqual([message.level for message in form_response.context["messages"]], [message_levels.ERROR])
+        self.assertEqual(JoinRequest.objects.count(), 0)
+        self.assertEqual(get_user_model().objects.count(), 0)
+        self.assertEqual(Organization.objects.count(), 0)
+        self.assertEqual(OrganizationMember.objects.count(), 0)
+        self.notification.assert_not_called()
 
 
 class SuperJoinRequestsTests(TestCase):

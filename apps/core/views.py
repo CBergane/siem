@@ -67,7 +67,7 @@ def request_join(request):
     rl_key = f"joinreq-ip:{ip}"
     if request.method == "POST" and cache.get(rl_key):
         messages.error(request, "Too many requests. Try again in a minute.")
-        return redirect("core:request_join")
+        return redirect("request_join")
 
     if request.method == "POST":
         form = JoinRequestForm(request.POST)
@@ -77,7 +77,7 @@ def request_join(request):
             # 1 pending request per email (no spam)
             if JoinRequest.objects.filter(email=email, status=JoinRequest.Status.PENDING).exists():
                 messages.info(request, "You already have a pending request. We’ll get back to you.")
-                return redirect("core:request_join")
+                return redirect("request_join")
 
             jr = JoinRequest.objects.create(
                 email=email,
