@@ -1,0 +1,70 @@
+
+/* Build only this scoped section for public-auth.css; see the UI-1b verification report. */
+.frc-auth {
+  @apply min-h-screen bg-slate-950 text-slate-100;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.frc-auth .auth-header { @apply mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-4 border-b border-slate-800 px-6 py-4; }
+.frc-auth .auth-brand { @apply flex min-h-11 min-w-0 items-center gap-3 text-xl font-semibold text-slate-100 no-underline; }
+.frc-auth .auth-brand-name { @apply block text-sm font-normal text-slate-300; }
+.frc-auth .auth-mark { @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-blue-400/30 bg-blue-400/10 text-blue-300; }
+.frc-auth .auth-header nav { @apply flex flex-wrap gap-3; }
+.frc-auth .auth-header nav a { @apply inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-slate-300 no-underline hover:bg-slate-800 hover:text-white; }
+.frc-auth .auth-main { @apply mx-auto w-full max-w-2xl px-4 pb-4 pt-8 sm:pt-12; }
+.frc-auth .auth-main-narrow { max-width: 32rem; }
+.frc-auth .auth-card { @apply rounded-xl border border-slate-700 bg-slate-900 p-6 sm:p-8; }
+.frc-auth .auth-kicker { @apply text-xs font-semibold uppercase tracking-widest text-blue-300; }
+.frc-auth h1 { @apply mt-3 text-3xl font-semibold leading-tight tracking-tight; }
+.frc-auth .auth-intro { @apply mt-3 leading-relaxed text-slate-300; }
+.frc-auth .auth-form { @apply mt-6 space-y-5; }
+.frc-auth .auth-fields { @apply grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2; }
+.frc-auth .auth-field { @apply min-w-0; }
+.frc-auth .auth-field-wide { @apply sm:col-span-2; }
+.frc-auth .auth-field label { @apply mb-2 block text-sm font-medium text-slate-100; }
+/* Match the shared input selectors' specificity and override their neon focus treatment locally. */
+.frc-auth .auth-form input:not([type="checkbox"]),
+.frc-auth .auth-form textarea {
+  @apply block min-h-11 w-full rounded-lg border border-slate-500 bg-slate-950 px-4 py-3 text-base text-slate-100;
+  min-width: 0;
+  box-shadow: none;
+}
+.frc-auth .auth-form textarea { @apply resize-y; }
+.frc-auth .auth-form input:not([type="checkbox"]):focus,
+.frc-auth .auth-form textarea:focus {
+  border-color: #93c5fd;
+  box-shadow: none;
+  outline: 2px solid #93c5fd;
+  outline-offset: 4px;
+}
+.frc-auth .auth-options { @apply flex flex-wrap items-center justify-between gap-3 text-sm; }
+.frc-auth .auth-checkbox { @apply flex min-h-11 items-center gap-3; }
+.frc-auth .auth-checkbox input { @apply h-5 w-5 shrink-0; accent-color: #2563eb; }
+.frc-auth .auth-checkbox label { @apply inline-flex min-h-11 cursor-pointer items-center; }
+.frc-auth .auth-button { @apply inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700; }
+.frc-auth .auth-notice { @apply my-4 rounded-lg border border-slate-600 bg-slate-800 p-4 text-sm leading-relaxed text-slate-100; }
+.frc-auth .auth-error { @apply border-red-400 text-red-200; }
+.frc-auth .auth-field-error { @apply mt-2 text-sm leading-relaxed text-red-200; }
+.frc-auth .auth-field-error .errorlist,
+.frc-auth .auth-notice .errorlist { @apply m-0 list-none p-0; }
+.frc-auth .auth-field-error .errorlist > li,
+.frc-auth .auth-notice .errorlist > li { color: inherit; }
+.frc-auth .auth-help { @apply mt-2 text-sm leading-relaxed text-slate-400; }
+.frc-auth .auth-afterword { @apply mt-6 border-t border-slate-700 pt-6 text-sm leading-relaxed text-slate-300; }
+.frc-auth .auth-footer { @apply mx-auto max-w-2xl px-6 py-8 text-center text-sm; }
+.frc-auth .auth-footer a { @apply inline-flex min-h-11 items-center; }
+.frc-auth .auth-form a,
+.frc-auth .auth-afterword a,
+.frc-auth .auth-footer a { @apply text-blue-300 underline underline-offset-4 hover:text-blue-200; }
+.frc-auth :where(h1, p, a, label, li) { overflow-wrap: anywhere; }
+.frc-auth .auth-main :focus,
+.frc-auth .auth-header :focus-visible,
+.frc-auth .auth-footer :focus-visible { outline: 2px solid #93c5fd; outline-offset: 4px; }
+.frc-auth .auth-skip { @apply sr-only; }
+.frc-auth .auth-skip:focus { @apply not-sr-only fixed left-4 top-4 z-50 rounded-lg bg-blue-600 px-5 py-3 text-white; }
+@media (prefers-reduced-motion: reduce) {
+  .frc-auth *, .frc-auth *::before, .frc-auth *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
