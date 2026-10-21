@@ -182,6 +182,138 @@ database; this phase does not delete or rewrite existing scheduled tasks.
 See [Celery's scheduling documentation](https://docs.celeryq.dev/en/v5.3.6/userguide/periodic-tasks.html)
 for registered task names and database scheduler timezone handling.
 
+## CSS inspection and isolated reproduction (UI-2b)
+
+The approved target is **one shared Tailwind foundation with independently
+generated, scoped public/auth overlays**. That reconciliation has not happened:
+landing currently loads `output.css` then another full bundle,
+`public-landing.css`; login/request access load `output.css` then the scoped
+`public-auth.css`. Other application pages normally load only `output.css`.
+Current `input.css` does not reproduce the checked-in shared asset.
+
+Run from the repository root with Node 20 or newer. No package installation,
+network, running Django service or database is needed by this tooling:
+
+```bash
+rtk node scripts/build_css.js                # default: read-only inspection
+rtk node scripts/build_css.js environment    # fail if the full locked tree is unavailable
+rtk node --test scripts/build_css.test.js
+```
+
+Select an **already provisioned** module tree explicitly; no automatic compiler
+fallback, package manager, image pull or download is performed:
+
+```bash
+export CSS_NODE_MODULES=/absolute/path/to/existing/node_modules
+export CSS_BUILD_IDENTITY='reviewed offline builder identity or immutable image digest'
+rtk node scripts/build_css.js inspect
+rtk node scripts/build_css.js environment
+```
+
+`inspect` exits 0 when parser/hash/scope/template checks pass, 1 for unexpected
+changes/invalid CSS, and 2 when parser validation is unavailable. It still
+reports file/hash checks without a parser; it never labels a regex scan as
+CSS parsing. PostCSS and selector-parser versions are reported. A newer parser
+can inspect syntax/scope, but that result does **not** verify locked compilation.
+Compiler absence/mismatch is visible in inspection metadata without preventing
+static checks. `environment` and `reproduce` fail on that absence/mismatch.
+
+The lock currently requires Tailwind **3.4.18**, PostCSS **8.5.6** and
+postcss-selector-parser **6.1.2**. Exact reproduction also checks all installed
+lock entries, nested dependencies, package versions and installed
+`.package-lock.json` version/resolved/integrity metadata. It rejects extraneous
+packages and symlinks escaping the selected tree. Only optional dependencies
+excluded by their locked OS constraint may be absent. The report records the
+full version inventory, payload-tree SHA-256, lock SHA-256, Node/npm versions,
+OS/architecture and builder identity. npm is not used to compile; its version
+is read from metadata beside Node where available.
+
+Installed integrity metadata is an installation provenance record, not an
+independent authentication of unpacked package bytes. Trust and record the
+provisioned builder's immutable identity and payload fingerprint as well.
+Matching Tailwind alone, or a version banner inside CSS, proves neither
+dependency equivalence nor reproducibility. The repository has no exact Node
+runtime pin; record the actual Node version for every reproduction.
+
+### Historical reproduction, without replacing assets
+
+In a compatible offline environment containing this checkout, Git and the
+required historical Git objects:
+
+```bash
+rtk node scripts/build_css.js reproduce output.css
+rtk node scripts/build_css.js reproduce public-landing.css
+rtk node scripts/build_css.js reproduce public-auth.css
+```
+
+Each command selects its fixed historical reconstruction candidate: `36653b0`
+for shared output, `1f0db09` for landing, and the approved `31901b3` baseline
+for auth. It reads only Git-tracked manifests/config, input CSS, scanned HTML,
+forms and static JavaScript from that revision. Auth uses exactly the final
+`/* UI-1b public forms */` section. These snapshots are forensic inputs, never
+permanent release inputs. The historical lock must also match the builder.
+
+Two fresh source directories/processes receive identical snapshot bytes.
+The CLI uses explicit config/input/output arguments, minification, a fixed
+working directory, UTC and `C.UTF-8`, with browser overrides and Node injection
+options excluded from the child environment. Outputs are exclusively
+`<OS temporary directory>/frc-css-reproduce-*/{first,second}/generated.css`.
+The temporary directory must resolve outside the checkout. There is no output
+path override. Evidence remains in that disposable directory for review.
+The tool parses each result, compares both byte sequences and SHA-256 values,
+then compares the reviewed asset bytes. A compiler error, nondeterminism or
+artifact mismatch stops that attempt; no result is applied.
+
+Full CLI/snapshot integration and exact artifact reproduction remain
+**UNVERIFIED** until a compatible builder is available. Tests use synthetic
+generation to exercise temporary placement, nondeterminism and mismatch
+handling; those tests are not real Tailwind reproductions. Parser-dependent
+and compiler-dependent tests report missing capabilities as skips with
+`BLOCKED` reasons. Keep passed, failed, skipped and blocked counts separate.
+
+### Baseline drift and future release gate
+
+The UI-2a SHA-256 inventory is frozen in `scripts/build_css.js` and checked
+against all three assets plus authored input. Hash equality protects baseline
+bytes; it does not certify freshness. The report preserves declaration lists
+with at-rule context for gradients, card hover, fade/pulse/slide animations,
+delays, `[x-cloak]`, Leaflet/map rules, typography, form errors and representative
+utilities. Known historical differences and the duplicated landing foundation
+are visible information. Missing/changed files, parser failures, unexpanded
+directives and auth scope violations fail verification.
+
+Scope checks use selector ASTs, including every comma-separated branch.
+They reject lookalike prefixes, root sibling escapes, global utilities,
+keyframes and other unapproved auth at-rules. Reset detection reports Tailwind
+Preflight **signatures**, not browser cascade equivalence. Global selectors,
+globally named classes, keyframes and template asset order are reported.
+Template checks inspect source inheritance, not rendered/computed styles.
+No new CI gate is enabled. This frozen baseline must be replaced under separate
+review after reconciliation, rather than exempting shared output forever.
+
+`rtk node scripts/build_css.js release` intentionally fails as unimplemented.
+The intended later interface is `release --out-dir <staging directory>` from
+maintained foundation/public/auth entry points. A later strict check should
+build those sources twice and compare all reviewed outputs; only after browser
+and static-manifest validation should an approved release replace the complete
+source/generated set atomically.
+
+**Do not run the existing `npm run build` or `watch` in this checkpoint:** both
+overwrite tracked shared CSS. Neither existing command was changed. The
+unchanged Dockerfile still runs `npm ci` and `npm run build` against current
+source, potentially shipping shared CSS different from the committed asset.
+This remains a deployment risk until a separately reviewed reconciliation.
+Do not build images, run collection against shared volumes, or use old report
+recipes that overwrite CSS merely to validate UI-2b.
+
+For read-only inspection in an existing cached parser container, stream only
+the tool, manifests, CSS and templates into disposable storage; select the
+image and its module path explicitly. Use `--pull=never --network=none
+--read-only --cap-drop=all --security-opt=no-new-privileges`, a temporary writable
+directory, and no host/runtime/data mounts. This checkpoint's concrete offline
+execution recipe, results, limitations and next reconciliation proposal are in
+[the UI-2b report](superpowers/plans/2026-10-21-siem-ui-2b-css-build-isolation-implementation.md).
+
 ## npm risk review
 
 A fresh `npm audit --json` against the locked asset-build tree on 2026-10-16
