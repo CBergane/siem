@@ -2,23 +2,49 @@
 Views for alerts app.
 """
 import logging
-from django.db import DatabaseError, transaction
-from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
-from apps.organizations.scope import security_org_ids
 
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
-from django.http import JsonResponse
+from django.core.exceptions import BadRequest
+from django.core.paginator import Paginator
+from django.urls import reverse
+from django.utils import timezone
+from urllib.parse import urlencode
+from uuid import UUID
 from django.views.decorators.http import require_http_methods
-from django.db.models import Q
+from django.db.models import Count, Q
+from django.db import DatabaseError, transaction
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from .models import NotificationChannel, AlertRule, AlertHistory
 from .services.encryption import WebhookEncryption
 from .services.validators import WebhookValidator
-import json
+from apps.logs.models import SecurityLog
+from apps.organizations.scope import security_org_ids
+from apps.logs.windows import event_window
+from .presentation import alert_snapshot
 
 logger = logging.getLogger(__name__)
-from apps.logs.models import SecurityLog
+
+
+def _alerts_redirect(request, view, **kwargs):
+    url = reverse(view, kwargs=kwargs)
+    query = request.GET.urlencode()
+    return redirect(url + ("?" + query if query else ""))
+
+
+def _display_context(request, org_ids):
+    memberships = list(request.user.organization_memberships.filter(
+        is_active=True, organization_id__in=org_ids,
+        role__in=['owner', 'admin', 'analyst']).select_related('organization'))
+    return {
+        'scope_query': ('?' + urlencode({'org': request.GET['org']})) if 'org' in request.GET else '',
+        'mutation_query': ('?' + request.GET.urlencode()) if request.GET else '',
+        'writer_org_ids': {m.organization_id for m in memberships},
+        'rule_writer_org_ids': {m.organization_id for m in memberships if m.can_create_alerts},
+        'create_memberships': [m for m in memberships if m.can_create_alerts],
+        'channel_memberships': memberships,
+    }
 
 
 # ============================================================================
@@ -61,9 +87,10 @@ def integrations_list(request):
         
         channels_by_org[org_id]['channels'].append(channel)
     
-    context = {
-        'channels_by_org': channels_by_org,
-    }
+    context = _display_context(request, user_orgs)
+    context['channels_by_org'] = channels_by_org
+    for data in channels_by_org.values():
+        data['can_manage'] = data['organization'].pk in context['writer_org_ids']
     
     return render(request, 'alerts/integrations_list.html', context)
 
@@ -86,7 +113,7 @@ def add_channel(request, org_id):
     
     if not membership:
         messages.error(request, "You don't have access to this organization.")
-        return redirect('alerts:integrations_list')
+        return _alerts_redirect(request, 'alerts:integrations_list')
     
     organization = membership.organization
     
@@ -104,7 +131,7 @@ def add_channel(request, org_id):
             is_valid, error = WebhookValidator.validate_email_list(recipients)
             if not is_valid:
                 messages.error(request, f"Invalid email: {error}")
-                return redirect('alerts:add_channel', org_id=org_id)
+                return _alerts_redirect(request, 'alerts:add_channel', org_id=org_id)
             
             config = {
                 'recipients': recipients
@@ -118,7 +145,7 @@ def add_channel(request, org_id):
             is_valid, error = WebhookValidator.validate_url(webhook_url, channel_type)
             if not is_valid:
                 messages.error(request, f"Invalid webhook URL: {error}")
-                return redirect('alerts:add_channel', org_id=org_id)
+                return _alerts_redirect(request, 'alerts:add_channel', org_id=org_id)
             
             # Encrypt webhook URL
             try:
@@ -126,7 +153,7 @@ def add_channel(request, org_id):
             except Exception as exc:
                 logger.error("Webhook configuration encryption failed org=%s category=%s", org_id, type(exc).__name__)
                 messages.error(request, "Could not save notification channel.")
-                return redirect('alerts:add_channel', org_id=org_id)
+                return _alerts_redirect(request, 'alerts:add_channel', org_id=org_id)
             
             config = {
                 'webhook_url': encrypted_url
@@ -134,7 +161,7 @@ def add_channel(request, org_id):
         
         else:
             messages.error(request, "Invalid channel type.")
-            return redirect('alerts:add_channel', org_id=org_id)
+            return _alerts_redirect(request, 'alerts:add_channel', org_id=org_id)
         
         # Create channel
         try:
@@ -151,12 +178,13 @@ def add_channel(request, org_id):
         except DatabaseError as exc:
             logger.error("Notification channel storage failed org=%s category=%s", org_id, type(exc).__name__)
             messages.error(request, "Could not save notification channel.")
-            return redirect('alerts:add_channel', org_id=org_id)
+            return _alerts_redirect(request, 'alerts:add_channel', org_id=org_id)
         
         messages.success(request, f"Added {channel.get_channel_type_display()} channel: {name}")
-        return redirect('alerts:integrations_list')
+        return _alerts_redirect(request, 'alerts:integrations_list')
     
     context = {
+        **_display_context(request, [organization.pk]),
         'organization': organization,
     }
     
@@ -186,7 +214,7 @@ def delete_channel(request, channel_id):
     channel.delete()
     
     messages.success(request, f"Deleted channel: {channel_name}")
-    return redirect('alerts:integrations_list')
+    return _alerts_redirect(request, 'alerts:integrations_list')
 
 
 @login_required
@@ -224,7 +252,7 @@ def test_channel(request, channel_id):
     except Exception:
         messages.error(request, "Test failed. Check the channel configuration.")
 
-    return redirect('alerts:integrations_list')
+    return _alerts_redirect(request, 'alerts:integrations_list')
 
 
 @login_required
@@ -252,7 +280,7 @@ def toggle_channel(request, channel_id):
     status = "enabled" if channel.enabled else "disabled"
     messages.success(request, f"Channel {channel.name} {status}.")
     
-    return redirect('alerts:integrations_list')
+    return _alerts_redirect(request, 'alerts:integrations_list')
 
 
 # ============================================================================
@@ -277,10 +305,13 @@ def alert_rules_list(request):
         organization_id__in=user_orgs
     ).select_related('organization', 'alert_rule').order_by('-triggered_at')[:10]
     
-    context = {
-        'rules': rules,
-        'recent_alerts': recent_alerts,
-    }
+    context = _display_context(request, user_orgs)
+    summary = rules.aggregate(total=Count('pk'), enabled=Count('pk', filter=Q(enabled=True)))
+    summary['disabled'] = summary['total'] - summary['enabled']
+    for rule in rules:
+        rule.can_manage = rule.organization_id in context['rule_writer_org_ids']
+        rule.org_query = '?' + urlencode({'org': str(rule.organization_id)})
+    context.update(rules=rules, recent_alerts=recent_alerts, rule_summary=summary)
     
     return render(request, 'alerts/alert_rules_list.html', context)
 
@@ -302,7 +333,7 @@ def create_alert_rule(request, org_id):
     
     if not membership:
         messages.error(request, "You don't have access to this organization.")
-        return redirect('alerts:alert_rules_list')
+        return _alerts_redirect(request, 'alerts:alert_rules_list')
     
     organization = membership.organization
     
@@ -370,7 +401,7 @@ def create_alert_rule(request, org_id):
         )
         
         messages.success(request, f"Created alert rule: {name}")
-        return redirect('alerts:alert_rules_list')
+        return _alerts_redirect(request, 'alerts:alert_rules_list')
     
     source_types = SecurityLog.objects.filter(
         organization_id=org_id
@@ -395,6 +426,7 @@ def create_alert_rule(request, org_id):
     ).values('country_code', 'country_name').distinct().order_by('country_name')
      
     context = {
+        **_display_context(request, [organization.pk]),
         'organization': organization,
         'channels': channels,
         'source_types': source_types,
@@ -430,7 +462,7 @@ def delete_alert_rule(request, rule_id):
     rule.delete()
     
     messages.success(request, f"Deleted alert rule: {rule_name}")
-    return redirect('alerts:alert_rules_list')
+    return _alerts_redirect(request, 'alerts:alert_rules_list')
 
 
 @login_required
@@ -459,7 +491,7 @@ def toggle_alert_rule(request, rule_id):
     status = "enabled" if rule.enabled else "disabled"
     messages.success(request, f"Alert rule {rule.name} {status}.")
     
-    return redirect('alerts:alert_rules_list')
+    return _alerts_redirect(request, 'alerts:alert_rules_list')
 
 
 @login_required
@@ -467,42 +499,58 @@ def alert_history(request):
     """
     View alert history.
     """
-    # Get user's organizations
-    user_orgs = security_org_ids(request)
-    
-    # Get alert history
-    alerts = AlertHistory.objects.filter(
-        organization_id__in=user_orgs
-    ).select_related('organization', 'alert_rule', 'acknowledged_by').order_by('-triggered_at')
-    
-    # Filters
-    rule_id = request.GET.get('rule')
-    severity = request.GET.get('severity')
-    acknowledged = request.GET.get('acknowledged')
-    
+    org_ids = security_org_ids(request)
+    context = _display_context(request, org_ids)
+    alerts = AlertHistory.objects.filter(organization_id__in=org_ids).select_related(
+        'organization', 'alert_rule', 'acknowledged_by').order_by('-triggered_at', '-pk')
+    hours = request.GET.get('hours', '24')
+    _, start, end = event_window(24 if hours == 'all' else hours)
+    if hours != 'all':
+        alerts = alerts.filter(triggered_at__gte=start, triggered_at__lte=end)
+    rule_id = request.GET.get('rule', '')
+    severity = request.GET.get('severity', '')
+    acknowledged = request.GET.get('acknowledged', '')
     if rule_id:
+        try:
+            rule_id = str(UUID(rule_id))
+        except ValueError:
+            raise BadRequest('Invalid alert rule identifier') from None
         alerts = alerts.filter(alert_rule_id=rule_id)
     if severity:
         alerts = alerts.filter(severity=severity)
-    if acknowledged == 'yes':
-        alerts = alerts.filter(acknowledged=True)
-    elif acknowledged == 'no':
-        alerts = alerts.filter(acknowledged=False)
-    
-    # Pagination
-    from django.core.paginator import Paginator
-    paginator = Paginator(alerts, 50)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-    
-    # Get available rules for filter
-    rules = AlertRule.objects.filter(organization_id__in=user_orgs)
-    
-    context = {
-        'page_obj': page_obj,
-        'rules': rules,
-    }
-    
+    if acknowledged not in ('', 'yes', 'no'):
+        raise BadRequest('Invalid acknowledgment filter')
+    if acknowledged:
+        alerts = alerts.filter(acknowledged=(acknowledged == 'yes'))
+    summary = alerts.aggregate(
+        total=Count('pk'), unacknowledged=Count('pk', filter=Q(acknowledged=False)),
+        high_critical=Count('pk', filter=Q(severity__in=['high', 'critical'])))
+    page = Paginator(alerts, 50).get_page(request.GET.get('page'))
+    for alert in page:
+        alert.can_acknowledge = alert.organization_id in context['writer_org_ids']
+        alert.snapshot = alert_snapshot(alert)
+        for ip in alert.snapshot['ips']:
+            ip['url'] = reverse('logs:list') + '?' + urlencode(
+                {'org': str(alert.organization_id), 'ip': ip['ip']})
+    from apps.incidents.presentation import add_alert_incident_actions
+    add_alert_incident_actions(page, org_ids, context['writer_org_ids'])
+    query = request.GET.copy()
+    query.pop('page', None)
+    def page_url(number):
+        params = query.copy()
+        params['page'] = number
+        return '?' + params.urlencode()
+    rules = AlertRule.objects.filter(organization_id__in=org_ids)
+    context.update(
+        page_obj=page, rules=rules,
+        selected_rule_unavailable=bool(rule_id) and not rules.filter(pk=rule_id).exists(),
+        summary=summary, hours=hours, severity=severity, acknowledged=acknowledged,
+        selected_rule=rule_id, window_start=start, window_end=end,
+        window_label={'24': 'Last 24 hours', '72': 'Last 3 days', '168': 'Last 7 days',
+                      'all': 'All time (all stored timestamps)'}.get(hours, 'Last ' + hours + ' hours'),
+        previous_url=page_url(page.previous_page_number()) if page.has_previous() else '',
+        next_url=page_url(page.next_page_number()) if page.has_next() else '')
+
     return render(request, 'alerts/alert_history.html', context)
 
 
@@ -525,12 +573,11 @@ def acknowledge_alert(request, alert_id):
         organization_id__in=user_orgs
     )
     
-    from django.utils import timezone
-    
-    alert.acknowledged = True
-    alert.acknowledged_by = request.user
-    alert.acknowledged_at = timezone.now()
-    alert.save()
-    
-    messages.success(request, "Alert acknowledged.")
-    return redirect('alerts:alert_history')
+    now = timezone.now()
+    changed = AlertHistory.objects.filter(pk=alert.pk, acknowledged=False).update(
+        acknowledged=True, acknowledged_by=request.user, acknowledged_at=now, updated_at=now)
+    if changed:
+        messages.success(request, "Alert acknowledged. This does not resolve an incident.")
+    else:
+        messages.info(request, "Alert was already acknowledged; the original record is preserved.")
+    return _alerts_redirect(request, 'alerts:alert_history')

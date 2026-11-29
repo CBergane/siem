@@ -1,77 +1,72 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Org API Keys{% endblock %}
+{% block body_class %}frc-siem frc-org-keys bg-slate-900 text-gray-100 min-h-screen{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/siem-ui.css' %}">{% endblock %}
 
 {% block content %}
-<div class="max-w-5xl mx-auto px-4 py-8">
-  <div class="flex items-center justify-between mb-4">
-    <div>
-      <h1 class="text-2xl font-semibold">API Keys</h1>
-      <div class="text-slate-400 text-sm">{{ org.name }} ({{ org.slug }})</div>
-    </div>
-    <a class="text-blue-300 hover:text-blue-200 underline" href="/org/settings/keys/">Change org</a>
-  </div>
+<div class="siem-page">
+  <header class="siem-header">
+    <div><h1>API Keys</h1><p class="siem-muted">{{ org.name }} ({{ org.slug }})</p></div>
+    <a class="siem-button" href="/org/settings/keys/">Change org</a>
+  </header>
 
   {% if created_key %}
-  <div class="mb-6 bg-slate-800 border border-slate-700 rounded-lg p-4">
-    <div class="text-sm text-slate-300 mb-2">New API key (shown once):</div>
-    <pre class="bg-slate-900 border border-slate-700 rounded p-3 text-sm overflow-x-auto">{{ created_key }}</pre>
-  </div>
+  <section class="siem-card" aria-label="New API key">
+    <h2>New API key (shown once)</h2>
+    <p class="siem-caption">Save this value now. Only its prefix appears in the table.</p>
+    <pre class="siem-secret siem-code">{{ created_key }}</pre>
+  </section>
   {% endif %}
 
   {% if can_manage %}
-  <form method="post" action="?org={{ org.slug }}" class="mb-6 flex items-center gap-2">
+  <form method="post" action="?org={{ org.slug }}" class="siem-card siem-create-form">
     {% csrf_token %}
     <input type="hidden" name="action" value="create">
-    <input type="text" name="name" placeholder="Key name" class="bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm w-64">
-    <button type="submit" class="px-3 py-2 rounded bg-slate-700 hover:bg-slate-600">Create</button>
+    <label for="api-key-name">Key name<input id="api-key-name" type="text" name="name" placeholder="Key name" class="siem-input"></label>
+    <button type="submit" class="siem-button siem-button--primary">Create</button>
   </form>
   {% else %}
-  <div class="mb-6 text-slate-400 text-sm">Only owners/admins can create or deactivate keys.</div>
+  <p class="siem-caption">Only owners/admins can create or deactivate keys.</p>
   {% endif %}
 
-  <div class="bg-slate-800 border border-slate-700 rounded-lg overflow-hidden">
-    <table class="min-w-full text-sm">
-      <thead class="bg-slate-900">
-        <tr class="text-left">
-          <th class="px-4 py-2">Prefix</th>
-          <th class="px-4 py-2">Name</th>
-          <th class="px-4 py-2">Active</th>
-          <th class="px-4 py-2">Created</th>
-          <th class="px-4 py-2">Last Used</th>
-          <th class="px-4 py-2">Requests</th>
-          <th class="px-4 py-2">Action</th>
-        </tr>
-      </thead>
-      <tbody>
+  <p id="keys-table-help" class="siem-caption">Only key prefixes are listed. Scroll horizontally on narrow screens.</p>
+  <section class="siem-card siem-table-card" aria-label="Organization API keys">
+    <div class="siem-table-scroll" role="region" aria-label="API Keys table" aria-describedby="keys-table-help" tabindex="0">
+      <table class="siem-table w-full">
+        <caption class="siem-sr-only">API key prefixes, status and usage for {{ org.name }}</caption>
+        <thead><tr>
+          <th scope="col">Prefix</th><th scope="col">Name</th><th scope="col">Status</th>
+          <th scope="col">Created</th><th scope="col">Last used</th><th scope="col" class="siem-numeric">Requests</th>
+          <th scope="col" class="siem-numeric">Actions</th>
+        </tr></thead>
+        <tbody>
         {% for key in keys %}
-        <tr class="border-t border-slate-700">
-          <td class="px-4 py-2">{{ key.key_prefix }}</td>
-          <td class="px-4 py-2">{{ key.name }}</td>
-          <td class="px-4 py-2">{{ key.is_active }}</td>
-          <td class="px-4 py-2">{{ key.created_at }}</td>
-          <td class="px-4 py-2">{{ key.last_used_at|default:"-" }}</td>
-          <td class="px-4 py-2">{{ key.total_requests }}</td>
-          <td class="px-4 py-2">
-            {% if can_manage %}
-            <form method="post" action="?org={{ org.slug }}">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="toggle">
-              <input type="hidden" name="key_id" value="{{ key.id }}">
-              <button type="submit" class="px-3 py-1 rounded bg-slate-700 hover:bg-slate-600">
-                {% if key.is_active %}Deactivate{% else %}Activate{% endif %}
-              </button>
-            </form>
-            {% endif %}
-          </td>
-        </tr>
+          <tr>
+            <td><code class="siem-code">{{ key.key_prefix }}…</code></td>
+            <td>{{ key.name }}</td>
+            <td>{% if key.is_active %}<span class="siem-status" data-state="active">Active</span>{% else %}<span class="siem-status" data-state="inactive">Inactive</span>{% endif %}</td>
+            <td><time datetime="{{ key.created_at|date:'c' }}">{{ key.created_at|date:"Y-m-d H:i" }}</time></td>
+            <td>{% if key.last_used_at %}<time datetime="{{ key.last_used_at|date:'c' }}">{{ key.last_used_at|date:"Y-m-d H:i" }}</time>{% else %}<span class="siem-caption">Never used</span>{% endif %}</td>
+            <td class="siem-numeric">{{ key.total_requests }}</td>
+            <td><div class="siem-table-actions">
+              {% if can_manage %}
+              <form method="post" action="?org={{ org.slug }}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="toggle">
+                <input type="hidden" name="key_id" value="{{ key.id }}">
+                <button type="submit" class="siem-button{% if not key.is_active %} siem-button--primary{% endif %}" aria-label="{% if key.is_active %}Deactivate{% else %}Activate{% endif %} {{ key.name }}">{% if key.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+              </form>
+              {% else %}<span class="siem-caption">View only</span>{% endif %}
+            </div></td>
+          </tr>
         {% empty %}
-        <tr>
-          <td colspan="7" class="px-4 py-6 text-center text-slate-400">No API keys yet.</td>
-        </tr>
+          <tr><td colspan="7"><p class="siem-empty">No API keys yet.</p></td></tr>
         {% endfor %}
-      </tbody>
-    </table>
-  </div>
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
 {% endblock %}

@@ -1,0 +1,3 @@
+{% extends "incidents/base.html" %}
+{% block title %}Incidents - Firewall Report Center{% endblock %}
+{% block content %}<section class="siem-page"><h1>{{ heading }}</h1><p class="siem-empty" role="status">{{ explanation }}</p><a class="siem-button" href="{% url 'dashboard:overview' %}{{ scope_query }}">Security dashboard</a></section>{% endblock %}

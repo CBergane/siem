@@ -1,197 +1,66 @@
-{% extends "base.html" %}
-
-{% block title %}Alert History - Firewall Report Center{% endblock %}
-
+{% extends "alerts/base.html" %}
+{% load tz %}
+{% block title %}Alert Center - Firewall Report Center{% endblock %}
 {% block content %}
-<div class="space-y-6">
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-        <div>
-            <h1 class="text-3xl font-bold text-white mb-2">Alert History</h1>
-            <p class="text-gray-400">View all triggered alerts</p>
+{% localtime off %}
+<div class="siem-page">
+  <header class="siem-header">
+    <div><p class="siem-caption">Security operations</p><h1>Alert Center</h1><p class="siem-muted">Triggered rules and analyst acknowledgment. Acknowledged does not mean resolved.</p></div>
+    <nav aria-label="Alerts"><a class="siem-button" href="{% url 'alerts:alert_rules_list' %}{{ scope_query }}">Alert rules</a> <a class="siem-button" href="{% url 'alerts:integrations_list' %}{{ scope_query }}">Notifications</a></nav>
+  </header>
+  <section aria-label="Alert summary" class="alert-kpis">
+    <div class="siem-card"><p class="siem-muted">Total alerts</p><strong>{{ summary.total }}</strong></div>
+    <div class="siem-card"><p class="siem-muted">Unacknowledged</p><strong>{{ summary.unacknowledged }}</strong></div>
+    <div class="siem-card"><p class="siem-muted">High + critical alerts</p><strong>{{ summary.high_critical }}</strong><p class="siem-caption">Recorded alert severity</p></div>
+  </section>
+  <section class="siem-card" aria-label="Alert filters">
+    <form method="get" class="alert-filters">
+      {% if request.GET.org %}<input type="hidden" name="org" value="{{ request.GET.org }}">{% endif %}
+      <label for="alert-window">Time range<select id="alert-window" name="hours">
+        <option value="24" {% if hours == '24' %}selected{% endif %}>Last 24 hours</option>
+        <option value="72" {% if hours == '72' %}selected{% endif %}>Last 3 days</option>
+        <option value="168" {% if hours == '168' %}selected{% endif %}>Last 7 days</option>
+        <option value="all" {% if hours == 'all' %}selected{% endif %}>All time</option>
+        {% if hours != '24' and hours != '72' and hours != '168' and hours != 'all' %}<option value="{{ hours }}" selected>Last {{ hours }} hours</option>{% endif %}
+      </select></label>
+      <label for="alert-rule">Alert rule<select id="alert-rule" name="rule"><option value="">All rules</option>{% if selected_rule_unavailable %}<option value="{{ selected_rule }}" selected>Selected rule unavailable</option>{% endif %}{% for rule in rules %}<option value="{{ rule.id }}" {% if selected_rule == rule.id|stringformat:'s' %}selected{% endif %}>{{ rule.name }} · {{ rule.organization.name }}</option>{% endfor %}</select></label>
+      <label for="alert-severity">Severity<select id="alert-severity" name="severity"><option value="">All severities</option><option value="critical" {% if severity == 'critical' %}selected{% endif %}>Critical</option><option value="high" {% if severity == 'high' %}selected{% endif %}>High</option><option value="medium" {% if severity == 'medium' %}selected{% endif %}>Medium</option><option value="low" {% if severity == 'low' %}selected{% endif %}>Low</option>{% if severity and severity != 'critical' and severity != 'high' and severity != 'medium' and severity != 'low' %}<option value="{{ severity }}" selected>Other recorded value</option>{% endif %}</select></label>
+      <label for="alert-status">Acknowledgment<select id="alert-status" name="acknowledged"><option value="">All statuses</option><option value="no" {% if acknowledged == 'no' %}selected{% endif %}>Unacknowledged</option><option value="yes" {% if acknowledged == 'yes' %}selected{% endif %}>Acknowledged</option></select></label>
+      <button class="siem-button siem-button--primary" type="submit">Apply filters</button>
+      <a class="siem-button" href="{% url 'alerts:alert_history' %}{{ scope_query }}">Reset</a>
+    </form>
+    <p class="siem-caption alert-context">{{ window_label }}. All summary counts reflect every matching alert, across all pages.{% if hours != 'all' %} Inclusive UTC bounds: {{ window_start|date:'Y-m-d H:i:s' }} – {{ window_end|date:'Y-m-d H:i:s' }}; future timestamps excluded.{% endif %}</p>
+  </section>
+  <section class="siem-page" aria-label="Triggered alerts">
+    <div class="siem-header"><h2>Triggered alerts</h2><span class="siem-caption">{{ page_obj.paginator.count }} matching · newest first</span></div>
+    {% for alert in page_obj %}
+    <article class="siem-card alert-record{% if not alert.acknowledged and alert.severity == 'critical' %} alert-record--urgent{% endif %}">
+      <div class="alert-row">
+        <div class="alert-identity">
+          <div class="alert-title-line"><h2>{{ alert.alert_rule.name }}</h2><span class="siem-status" data-severity="{{ alert.severity }}">{% if alert.severity == 'critical' or alert.severity == 'high' or alert.severity == 'medium' or alert.severity == 'low' %}{{ alert.get_severity_display }}{% else %}Unrecognized severity{% endif %}</span>{% if alert.acknowledged %}<span class="siem-status" data-state="active">Acknowledged</span>{% else %}<span class="siem-status" data-state="inactive">Unacknowledged</span>{% if alert.severity == 'critical' %}<span class="siem-caption">Priority review</span>{% endif %}{% endif %}</div>
+          <p class="siem-caption">{{ alert.organization.name }}{% if alert.acknowledged %} · By {{ alert.acknowledged_by.username|default:'user not recorded' }} · {% if alert.acknowledged_at %}{{ alert.acknowledged_at|date:'Y-m-d H:i:s' }} UTC{% else %}Time not recorded{% endif %}{% endif %}</p>
         </div>
-    </div>
-    
-    <!-- Filters -->
-    <div class="bg-slate-800 border border-slate-700 rounded-xl p-4">
-        <form method="get" class="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-                <label class="block text-sm font-medium text-gray-300 mb-2">Alert Rule</label>
-                <select name="rule" class="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white">
-                    <option value="">All Rules</option>
-                    {% for rule in rules %}
-                    <option value="{{ rule.id }}" {% if request.GET.rule == rule.id|stringformat:"s" %}selected{% endif %}>
-                        {{ rule.name }}
-                    </option>
-                    {% endfor %}
-                </select>
-            </div>
-            
-            <div>
-                <label class="block text-sm font-medium text-gray-300 mb-2">Severity</label>
-                <select name="severity" class="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white">
-                    <option value="">All Severities</option>
-                    <option value="critical" {% if request.GET.severity == 'critical' %}selected{% endif %}>Critical</option>
-                    <option value="high" {% if request.GET.severity == 'high' %}selected{% endif %}>High</option>
-                    <option value="medium" {% if request.GET.severity == 'medium' %}selected{% endif %}>Medium</option>
-                    <option value="low" {% if request.GET.severity == 'low' %}selected{% endif %}>Low</option>
-                </select>
-            </div>
-            
-            <div>
-                <label class="block text-sm font-medium text-gray-300 mb-2">Status</label>
-                <select name="acknowledged" class="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white">
-                    <option value="">All</option>
-                    <option value="no" {% if request.GET.acknowledged == 'no' %}selected{% endif %}>Unacknowledged</option>
-                    <option value="yes" {% if request.GET.acknowledged == 'yes' %}selected{% endif %}>Acknowledged</option>
-                </select>
-            </div>
-            
-            <div class="flex items-end">
-                <button type="submit" class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
-                    Filter
-                </button>
-            </div>
-        </form>
-    </div>
-    
-    <!-- Alert History List -->
-    <div class="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-700">
-            <h3 class="text-lg font-semibold text-white">
-                Alerts ({{ page_obj.paginator.count }} total)
-            </h3>
-        </div>
-        
-        <div class="divide-y divide-slate-700">
-            {% for alert in page_obj %}
-            <div class="px-6 py-4 hover:bg-slate-700/30 transition-colors">
-                <div class="flex items-start justify-between">
-                    <div class="flex items-start space-x-4 flex-1">
-                        <!-- Severity Icon -->
-                        <div class="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0
-                                    {% if alert.severity == 'critical' %}bg-red-500/20{% elif alert.severity == 'high' %}bg-orange-500/20{% elif alert.severity == 'medium' %}bg-yellow-500/20{% else %}bg-blue-500/20{% endif %}">
-                            <i data-lucide="alert-triangle" 
-                               class="w-6 h-6 {% if alert.severity == 'critical' %}text-red-400{% elif alert.severity == 'high' %}text-orange-400{% elif alert.severity == 'medium' %}text-yellow-400{% else %}text-blue-400{% endif %}"></i>
-                        </div>
-                        
-                        <!-- Alert Details -->
-                        <div class="flex-1">
-                            <div class="flex items-center space-x-3 mb-2">
-                                <h4 class="text-base font-semibold text-white">{{ alert.alert_rule.name }}</h4>
-                                <span class="px-2 py-1 {% if alert.severity == 'critical' %}bg-red-500/20 text-red-400{% elif alert.severity == 'high' %}bg-orange-500/20 text-orange-400{% elif alert.severity == 'medium' %}bg-yellow-500/20 text-yellow-400{% else %}bg-blue-500/20 text-blue-400{% endif %} rounded text-xs font-semibold">
-                                    {{ alert.severity|upper }}
-                                </span>
-                                {% if alert.acknowledged %}
-                                <span class="px-2 py-1 bg-green-500/20 text-green-400 rounded text-xs font-semibold">
-                                    <i data-lucide="check" class="w-3 h-3 inline"></i>
-                                    Acknowledged
-                                </span>
-                                {% endif %}
-                            </div>
-                            
-                            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-3">
-                                <div>
-                                    <p class="text-xs text-gray-500">Events</p>
-                                    <p class="text-sm font-semibold text-white">{{ alert.event_count }}</p>
-                                </div>
-                                <div>
-                                    <p class="text-xs text-gray-500">Organization</p>
-                                    <p class="text-sm font-semibold text-white">{{ alert.organization.name }}</p>
-                                </div>
-                                <div>
-                                    <p class="text-xs text-gray-500">Triggered</p>
-                                    <p class="text-sm font-semibold text-white">{{ alert.triggered_at|date:"Y-m-d H:i" }}</p>
-                                </div>
-                                <div>
-                                    <p class="text-xs text-gray-500">Notifications</p>
-                                    <p class="text-sm font-semibold text-white">{{ alert.notifications_sent|length }} sent</p>
-                                </div>
-                            </div>
-                            
-                            <!-- Alert Details -->
-                            {% if alert.details %}
-                            <div class="bg-slate-700/50 rounded-lg p-3 space-y-2">
-                                {% if alert.details.top_ips %}
-                                <div>
-                                    <p class="text-xs text-gray-400 mb-1">Top IPs:</p>
-                                    <div class="flex flex-wrap gap-2">
-                                        {% for item in alert.details.top_ips %}
-                                        <span class="px-2 py-1 bg-slate-600 text-gray-300 rounded text-xs font-mono">
-                                            {{ item.0 }} ({{ item.1 }})
-                                        </span>
-                                        {% endfor %}
-                                    </div>
-                                </div>
-                                {% endif %}
-                                
-                                {% if alert.details.top_countries %}
-                                <div>
-                                    <p class="text-xs text-gray-400 mb-1">Top Countries:</p>
-                                    <div class="flex flex-wrap gap-2">
-                                        {% for item in alert.details.top_countries %}
-                                        <span class="px-2 py-1 bg-slate-600 text-gray-300 rounded text-xs">
-                                            {{ item.0 }} ({{ item.1 }})
-                                        </span>
-                                        {% endfor %}
-                                    </div>
-                                </div>
-                                {% endif %}
-                            </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    
-                    <!-- Actions -->
-                    {% if not alert.acknowledged %}
-                    <form method="post" action="{% url 'alerts:acknowledge_alert' alert.id %}" class="ml-4">
-                        {% csrf_token %}
-                        <button type="submit" 
-                                class="px-3 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm">
-                            <i data-lucide="check" class="w-4 h-4 inline mr-1"></i>
-                            Acknowledge
-                        </button>
-                    </form>
-                    {% endif %}
-                </div>
-            </div>
-            {% empty %}
-            <div class="px-6 py-12 text-center">
-                <div class="w-16 h-16 bg-slate-700 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <i data-lucide="inbox" class="w-8 h-8 text-gray-500"></i>
-                </div>
-                <p class="text-gray-400">No alerts found</p>
-            </div>
-            {% endfor %}
-        </div>
-        
-        <!-- Pagination -->
-        {% if page_obj.has_other_pages %}
-        <div class="px-6 py-4 border-t border-slate-700 flex items-center justify-between">
-            <div class="text-sm text-gray-400">
-                Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }}
-            </div>
-            <div class="flex space-x-2">
-                {% if page_obj.has_previous %}
-                <a href="?page={{ page_obj.previous_page_number }}&{{ request.GET.urlencode }}" 
-                   class="px-3 py-2 bg-slate-700 text-white rounded hover:bg-slate-600 transition-colors">
-                    Previous
-                </a>
-                {% endif %}
-                
-                <span class="px-3 py-2 bg-blue-600 text-white rounded">
-                    {{ page_obj.number }}
-                </span>
-                
-                {% if page_obj.has_next %}
-                <a href="?page={{ page_obj.next_page_number }}&{{ request.GET.urlencode }}" 
-                   class="px-3 py-2 bg-slate-700 text-white rounded hover:bg-slate-600 transition-colors">
-                    Next
-                </a>
-                {% endif %}
-            </div>
-        </div>
+        <div class="alert-metrics"><span>{{ alert.event_count }} event{{ alert.event_count|pluralize }}</span><time datetime="{{ alert.triggered_at|date:'c' }}">{{ alert.triggered_at|date:'Y-m-d H:i:s' }} UTC</time></div>
+        <div class="alert-record-actions">
+        {% if alert.incident_url %}<a class="siem-button" href="{{ alert.incident_url }}">View incident</a>{% elif alert.create_incident_url %}<a class="siem-button" href="{{ alert.create_incident_url }}">Create incident</a>{% endif %}
+        {% if not alert.acknowledged and alert.can_acknowledge %}
+        <details class="alert-confirm"><summary class="siem-button">Acknowledge</summary><form method="post" action="{% url 'alerts:acknowledge_alert' alert.id %}{{ mutation_query }}" data-alert-mutation>{% csrf_token %}<p class="siem-caption">Record your acknowledgment of this alert. This does not resolve an incident.</p><button class="siem-button siem-button--primary" type="submit">Confirm acknowledgment</button></form></details>
         {% endif %}
-    </div>
+        </div>
+      </div>
+      <details class="alert-investigation"><summary>Inspect stored snapshot and delivery results</summary>
+        <p class="siem-caption">Recorded snapshot; breakdowns may be sampled. Exact contributing events are not stored.</p>
+        <div class="alert-details-grid">
+          <section><h3>Top source IPs</h3>{% if alert.snapshot.ips %}<ul>{% for item in alert.snapshot.ips %}<li><span class="siem-code">{{ item.ip }}</span> · {{ item.count }} <a href="{{ item.url }}">Search logs for IP</a></li>{% endfor %}</ul><p class="siem-caption">Current authorized log text search; not exact contributing events.</p>{% else %}<p class="siem-empty">No source IP breakdown stored.</p>{% endif %}</section>
+          <section><h3>Associated countries</h3>{% if alert.snapshot.countries %}<ul>{% for item in alert.snapshot.countries %}<li><span class="flag-slot" data-cc="{{ item.code }}">🌐</span> {{ item.name }} · {{ item.count }}</li>{% endfor %}</ul>{% else %}<p class="siem-empty">No country breakdown stored.</p>{% endif %}</section>
+          <section><h3>Notification delivery</h3>{% if alert.snapshot.delivery_count %}<p>{{ alert.snapshot.succeeded }} succeeded · {{ alert.snapshot.failed }} failed · {{ alert.snapshot.unrecorded }} without an outcome</p><ul>{% for result in alert.snapshot.deliveries %}<li>{{ result.type|capfirst }} · {{ result.status }}{% if result.timestamp %} · {{ result.timestamp|date:'Y-m-d H:i:s O' }}{% endif %}</li>{% endfor %}</ul><p class="siem-caption">Up to 20 results. Configuration, addresses and raw errors withheld.</p>{% else %}<p class="siem-empty">No delivery results recorded.</p>{% endif %}</section>
+        </div>
+        <details><summary>Safe snapshot JSON</summary><p class="siem-caption">Event count and up to 10 validated IP/country entries. Additional stored fields withheld.</p><pre class="alert-json" tabindex="0" role="region" aria-label="Safe snapshot JSON for {{ alert.alert_rule.name }}">{{ alert.snapshot.json }}</pre></details>
+      </details>
+    </article>
+    {% empty %}<p class="siem-empty">No alerts match these filters. Adjust the time range or filters to inspect other alerts in your authorized organization scope.</p>{% endfor %}
+    {% if page_obj.paginator.num_pages > 1 %}<nav class="siem-header" aria-label="Alert pagination">{% if previous_url %}<a class="siem-button" href="{{ previous_url }}">Previous</a>{% endif %}<span class="siem-caption">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if next_url %}<a class="siem-button" href="{{ next_url }}">Next</a>{% endif %}</nav>{% endif %}
+  </section>
 </div>
+{% endlocaltime %}
 {% endblock %}

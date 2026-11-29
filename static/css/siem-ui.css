@@ -1,0 +1,54 @@
+/* Opt-in FRC primitives; other pages retain their existing styles. */
+.frc-siem { --siem-surface: #111c2e; --siem-border: #334155; --siem-radius: .75rem; --siem-gap: 1.25rem; --siem-padding: 1.25rem; background: #0b1220; color: #f1f5f9; }
+.frc-siem > main, .frc-siem > nav > div, .frc-siem > footer > div { width: 100%; max-width: 120rem; margin-inline: auto; padding-inline: clamp(1rem, 2vw, 2.5rem); }
+.frc-siem > main { padding-block: 1.5rem; animation: none; }
+.frc-siem :where(h1, h2, p) { margin: 0; }
+.frc-siem h1 { font-size: clamp(1.5rem, 2vw, 2rem); line-height: 1.25; font-weight: 650; letter-spacing: -.025em; }
+.frc-siem h2 { display: flex; align-items: center; gap: .5rem; font-size: 1rem; line-height: 1.5; font-weight: 600; }
+.frc-siem :is(.siem-page, .dashboard-main-column, .dashboard-sidebar) { display: grid; align-content: start; gap: var(--siem-gap); min-width: 0; }
+.frc-siem :is(.siem-header, .dashboard-header, .dashboard-panel-header) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem 1rem; }
+.frc-siem :is(.siem-card, .dashboard-kpi, .dashboard-panel) { min-width: 0; padding: var(--siem-padding); background: var(--siem-surface); border: 1px solid var(--siem-border); border-radius: var(--siem-radius); }
+.frc-siem :is(.siem-muted, .dashboard-muted) { color: #cbd5e1; font-size: .875rem; overflow-wrap: anywhere; }
+.frc-siem :is(.siem-header, .dashboard-header) > div { min-width: 0; max-width: 100%; }
+.frc-siem :is(.siem-caption, .dashboard-caption) { color: #b0bed0; font-size: .8125rem; line-height: 1.6; overflow-wrap: anywhere; }
+.frc-siem :is(.siem-button, .dashboard-button) { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; min-width: 2.75rem; padding: .5rem .875rem; border: 1px solid #64748b; border-radius: .5rem; background: #1e293b; color: #f1f5f9; font-size: .875rem; font-weight: 500; }
+.frc-siem :is(.siem-button, .dashboard-button):hover { background: #334155; }
+.frc-siem .siem-button--primary { background: #1d4ed8; border-color: #60a5fa; }
+.frc-siem .siem-button--primary:hover { background: #1e40af; }
+.frc-siem .siem-button:disabled { opacity: .55; cursor: not-allowed; }
+.frc-siem :is(.siem-input, select) { min-height: 2.75rem; min-width: 0; max-width: 100%; padding: .5rem .75rem; border: 1px solid #64748b; border-radius: .5rem; background: #0f172a; color: #f1f5f9; font-size: .875rem; box-shadow: none; }
+.frc-siem :where(a, button, input, select, summary, [tabindex]):focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; box-shadow: none; }
+.frc-siem :is(.siem-empty, .dashboard-empty) { padding: 1rem; border: 1px dashed #475569; border-radius: .5rem; background: #0f172a; color: #cbd5e1; font-size: .875rem; line-height: 1.6; }
+.frc-siem :is(.siem-code, .dashboard-ip) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8125rem; }
+.frc-siem :is(.siem-status, .dashboard-badge) { display: inline-block; width: fit-content; flex: none; padding: .2rem .5rem; border: 1px solid #475569; border-radius: .375rem; color: #d7e0ed; background: #1e293b; font-size: .75rem; line-height: 1.5; }
+.frc-siem .siem-status[data-state="active"] { color: #86efac; background: #123324; border-color: #3f8058; }
+.frc-siem .siem-status[data-state="inactive"] { color: #cbd5e1; background: #1e293b; }
+.frc-siem .siem-create-form { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; }
+.frc-siem .siem-create-form label { display: grid; gap: .4rem; flex: 1; min-width: 12rem; font-size: .875rem; }
+.frc-siem .siem-secret { margin-top: .75rem; padding: .75rem; overflow-x: auto; background: #0f172a; border: 1px solid var(--siem-border); border-radius: .5rem; }
+.frc-siem .siem-table-card { padding: 0; overflow: hidden; }
+.frc-siem .siem-table-scroll { min-width: 0; max-width: 100%; overflow-x: auto; }
+.frc-siem .siem-table-scroll:focus-visible { outline-offset: -3px; }
+.frc-siem .siem-table { width: 100%; border-collapse: collapse; font-size: .875rem; text-align: left; }
+.frc-siem .siem-table :is(th, td) { padding: .875rem 1rem; vertical-align: middle; border-bottom: 1px solid var(--siem-border); }
+.frc-siem .siem-table th { background: #0f172a; color: #cbd5e1; font-weight: 600; white-space: nowrap; }
+.frc-siem .siem-table td:not(:nth-child(2)) { white-space: nowrap; }
+.frc-siem .siem-table td:nth-child(2) { overflow-wrap: anywhere; }
+.frc-siem .siem-table tbody tr:last-child td { border-bottom: 0; }
+.frc-siem .siem-table tbody tr:where(:hover, :focus-within) { background: #1e293b; }
+.frc-siem .siem-numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.frc-siem .siem-table-actions { display: flex; justify-content: flex-end; align-items: center; gap: .5rem; }
+.frc-siem .siem-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+@media (max-width: 75rem) {
+  .frc-siem > nav > div > div { height: auto; min-height: 4rem; flex-wrap: wrap; gap: .5rem; padding-block: .5rem; }
+  .frc-siem > nav > div > div > div:first-child { gap: .75rem; flex-wrap: wrap; }
+  .frc-siem > nav .hidden { flex-wrap: wrap; }
+}
+@media (max-width: 48rem) {
+  .frc-siem { --siem-padding: 1rem; --siem-gap: 1rem; }
+  .frc-siem > nav form { flex: none; }
+  .frc-siem > nav span.text-sm { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .frc-siem *, .frc-siem *::before, .frc-siem *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

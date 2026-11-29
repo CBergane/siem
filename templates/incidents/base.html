@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% load static %}
+{% block body_class %}frc-siem frc-incidents bg-slate-900 text-gray-100 min-h-screen{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/siem-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/incidents.css' %}">
+{% endblock %}

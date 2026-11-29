@@ -1,0 +1,272 @@
+{
+  "archives": [
+    {
+      "package": "chart.js",
+      "version": "4.4.1",
+      "source": "https://registry.npmjs.org/chart.js/-/chart.js-4.4.1.tgz",
+      "metadata": "https://registry.npmjs.org/chart.js/4.4.1",
+      "integrity": "sha512-C74QN1bxwV1v2PEujhmKjOZ7iUM4w6BWs23Md/6aOZZSlwMzeCIDGuZay++rBgChYru7/+QFeoQW0fQoP534Dg==",
+      "sha256": "9ee0a0470ab0888f95f2cd380b219c9e31a0a64a8356cea970f49bbfa829fd83"
+    },
+    {
+      "package": "leaflet",
+      "version": "1.9.4",
+      "source": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
+      "metadata": "https://registry.npmjs.org/leaflet/1.9.4",
+      "integrity": "sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA==",
+      "sha256": "84c65a256e50657896f54c33bd857b6849ebe94c817803be818bf32a3dde0b77"
+    },
+    {
+      "package": "lucide",
+      "version": "0.468.0",
+      "source": "https://registry.npmjs.org/lucide/-/lucide-0.468.0.tgz",
+      "metadata": "https://registry.npmjs.org/lucide/0.468.0",
+      "integrity": "sha512-UFbgwji/ZnAV7iTTE4jujyTV7J95AILKyATDUrqOJrMcUGfXvGjw3c1mcuHZUX2oJfkrAGU9KoxkrLQk2jjtiA==",
+      "sha256": "cab2924552d273da12de0beab51d81ef2e2d397b0ac0eef010eaa02fd4ae5764"
+    },
+    {
+      "package": "@alpinejs/csp",
+      "version": "3.15.0",
+      "source": "https://registry.npmjs.org/@alpinejs/csp/-/csp-3.15.0.tgz",
+      "metadata": "https://registry.npmjs.org/@alpinejs/csp/3.15.0",
+      "integrity": "sha512-wamNRHtmrVhu7R0o63YfLb4cjUcTiIdBK5lOK2LguV1P7snYyItMVJdiKrxNxWvTh+zPdMvr0XU0mzV9ZfWoLA==",
+      "size": 134577,
+      "sha256": "842038bafd68fd074e4cda46bdfce9238381cb25fa6150a022e43a0efe582359"
+    },
+    {
+      "package": "htmx.org",
+      "version": "1.9.10",
+      "source": "https://registry.npmjs.org/htmx.org/-/htmx.org-1.9.10.tgz",
+      "metadata": "https://registry.npmjs.org/htmx.org/1.9.10",
+      "integrity": "sha512-UgchasltTCrTuU2DQLom3ohHrBvwr7OqpwyAVJ9VxtNBng4XKkVsqrv0Qr3srqvM9ZNI3f1MmvVQQqK7KW/bTA==",
+      "size": 94648,
+      "sha256": "7120877f96dcb560b62cdcdea397f6f90e8c6d4dd5295f51a5be9618527c7daa"
+    }
+  ],
+  "releases": [
+    {
+      "repository": "alpinejs/alpine",
+      "release": "v3.15.0",
+      "commit": "901933b12e72b8e2b4d76a81e3931282eb568f69",
+      "source": "https://api.github.com/repos/alpinejs/alpine/git/ref/tags/v3.15.0"
+    },
+    {
+      "repository": "nvkelso/natural-earth-vector",
+      "release": "v5.1.2",
+      "commit": "f1890d9f152c896d250a77557a5751a93d494776",
+      "source": "https://api.github.com/repos/nvkelso/natural-earth-vector/git/ref/tags/v5.1.2"
+    }
+  ],
+  "files": [
+    {
+      "path": "static/vendor/chartjs/4.4.1/chart.umd.js",
+      "source": "https://registry.npmjs.org/chart.js/-/chart.js-4.4.1.tgz",
+      "filename": "chart.umd.js",
+      "size": 205125,
+      "version": "4.4.1",
+      "license": "MIT",
+      "sha256": "74401d738dd3e03ee5dfb3b6841210fe2c4ead8a960c4011ca4ba0b78a9fd8f3",
+      "member": "package/dist/chart.umd.js"
+    },
+    {
+      "path": "static/vendor/chartjs/4.4.1/chart.umd.js.map",
+      "source": "https://registry.npmjs.org/chart.js/-/chart.js-4.4.1.tgz",
+      "filename": "chart.umd.js.map",
+      "size": 953492,
+      "version": "4.4.1",
+      "license": "MIT",
+      "sha256": "0dc6bf22c3ec9b0769936b67f09a15edd2de08c07c1298db2fb7c803a8d29cbc",
+      "member": "package/dist/chart.umd.js.map"
+    },
+    {
+      "path": "static/vendor/chartjs/4.4.1/LICENSE.md",
+      "source": "https://registry.npmjs.org/chart.js/-/chart.js-4.4.1.tgz",
+      "filename": "LICENSE.md",
+      "size": 1093,
+      "version": "4.4.1",
+      "license": "MIT",
+      "sha256": "5a0877ad6d818529be4f33009d0942cdf7e2ed7656156f4aba7308459a546030",
+      "member": "package/LICENSE.md"
+    },
+    {
+      "path": "static/vendor/leaflet/1.9.4/leaflet.js",
+      "source": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
+      "filename": "leaflet.js",
+      "size": 147552,
+      "version": "1.9.4",
+      "license": "BSD-2-Clause",
+      "sha256": "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a",
+      "member": "package/dist/leaflet.js"
+    },
+    {
+      "path": "static/vendor/leaflet/1.9.4/leaflet.js.map",
+      "source": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
+      "filename": "leaflet.js.map",
+      "size": 225544,
+      "version": "1.9.4",
+      "license": "BSD-2-Clause",
+      "sha256": "600a10dc5cd110de0699510d322afcbe01c7ca90b4c5f48adc20314c70aac753",
+      "member": "package/dist/leaflet.js.map"
+    },
+    {
+      "path": "static/vendor/leaflet/1.9.4/leaflet.css",
+      "source": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
+      "filename": "leaflet.css",
+      "size": 14806,
+      "version": "1.9.4",
+      "license": "BSD-2-Clause",
+      "sha256": "a7837102824184820dfa198d1ebcd109ff6d0ff9a2672a074b9a1b4d147d04c6",
+      "member": "package/dist/leaflet.css"
+    },
+    {
+      "path": "static/vendor/leaflet/1.9.4/images/layers.png",
+      "source": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
+      "filename": "images/layers.png",
+      "size": 696,
+      "version": "1.9.4",
+      "license": "BSD-2-Clause",
+      "sha256": "1dbbe9d028e292f36fcba8f8b3a28d5e8932754fc2215b9ac69e4cdecf5107c6",
+      "member": "package/dist/images/layers.png"
+    },
+    {
+      "path": "static/vendor/leaflet/1.9.4/images/layers-2x.png",
+      "source": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
+      "filename": "images/layers-2x.png",
+      "size": 1259,
+      "version": "1.9.4",
+      "license": "BSD-2-Clause",
+      "sha256": "066daca850d8ffbef007af00b06eac0015728dee279c51f3cb6c716df7c42edf",
+      "member": "package/dist/images/layers-2x.png"
+    },
+    {
+      "path": "static/vendor/leaflet/1.9.4/images/marker-icon.png",
+      "source": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
+      "filename": "images/marker-icon.png",
+      "size": 1466,
+      "version": "1.9.4",
+      "license": "BSD-2-Clause",
+      "sha256": "574c3a5cca85f4114085b6841596d62f00d7c892c7b03f28cbfa301deb1dc437",
+      "member": "package/dist/images/marker-icon.png"
+    },
+    {
+      "path": "static/vendor/leaflet/1.9.4/images/marker-icon-2x.png",
+      "source": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
+      "filename": "images/marker-icon-2x.png",
+      "size": 2464,
+      "version": "1.9.4",
+      "license": "BSD-2-Clause",
+      "sha256": "00179c4c1ee830d3a108412ae0d294f55776cfeb085c60129a39aa6fc4ae2528",
+      "member": "package/dist/images/marker-icon-2x.png"
+    },
+    {
+      "path": "static/vendor/leaflet/1.9.4/images/marker-shadow.png",
+      "source": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
+      "filename": "images/marker-shadow.png",
+      "size": 618,
+      "version": "1.9.4",
+      "license": "BSD-2-Clause",
+      "sha256": "264f5c640339f042dd729062cfc04c17f8ea0f29882b538e3848ed8f10edb4da",
+      "member": "package/dist/images/marker-shadow.png"
+    },
+    {
+      "path": "static/vendor/leaflet/1.9.4/LICENSE",
+      "source": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
+      "filename": "LICENSE",
+      "size": 1395,
+      "version": "1.9.4",
+      "license": "BSD-2-Clause",
+      "sha256": "53e8dc25862014e4324741ca18fbe3611e11d42ef69f59f86ea8c5389647d4cb",
+      "member": "package/LICENSE"
+    },
+    {
+      "path": "static/vendor/lucide/0.468.0/lucide.min.js",
+      "source": "https://registry.npmjs.org/lucide/-/lucide-0.468.0.tgz",
+      "filename": "lucide.min.js",
+      "size": 357796,
+      "version": "0.468.0",
+      "license": "ISC",
+      "sha256": "3411692820cb8d47543f69496aa25fd603a358f4498046f41c508a5a3342210e",
+      "member": "package/dist/umd/lucide.min.js"
+    },
+    {
+      "path": "static/vendor/lucide/0.468.0/lucide.min.js.map",
+      "source": "https://registry.npmjs.org/lucide/-/lucide-0.468.0.tgz",
+      "filename": "lucide.min.js.map",
+      "size": 3569037,
+      "version": "0.468.0",
+      "license": "ISC",
+      "sha256": "ea5c441e58d515979351636289391245db0d4958664d9d424102219791351535",
+      "member": "package/dist/umd/lucide.min.js.map"
+    },
+    {
+      "path": "static/vendor/lucide/0.468.0/LICENSE",
+      "source": "https://registry.npmjs.org/lucide/-/lucide-0.468.0.tgz",
+      "filename": "LICENSE",
+      "size": 880,
+      "version": "0.468.0",
+      "license": "ISC",
+      "sha256": "1e7290b35280a048667bbf0ebabac1c7fd52a75300e8b2946ac165715997f2bc",
+      "member": "package/LICENSE"
+    },
+    {
+      "path": "static/vendor/alpine-csp/3.15.0/cdn.min.js",
+      "filename": "cdn.min.js",
+      "version": "3.15.0",
+      "size": 60017,
+      "sha256": "e7c863da5896692f5d478e10dae089e6164fed1c5c1b6a1f7cbbf7a9b093f055",
+      "source": "https://registry.npmjs.org/@alpinejs/csp/-/csp-3.15.0.tgz",
+      "license": "MIT",
+      "member": "package/dist/cdn.min.js"
+    },
+    {
+      "path": "static/vendor/alpine-csp/3.15.0/LICENSE.md",
+      "filename": "LICENSE.md",
+      "version": "3.15.0",
+      "size": 1092,
+      "sha256": "08b7502da6e7aa1d0bbdc97d220fbf669b9366c61bd0f072238283c89bc4773a",
+      "source": "https://raw.githubusercontent.com/alpinejs/alpine/901933b12e72b8e2b4d76a81e3931282eb568f69/LICENSE.md",
+      "license": "MIT",
+      "git_blob": "5e2d12a117601f7f6b083c8ae23f844c99f04e4d"
+    },
+    {
+      "path": "static/vendor/htmx/1.9.10/htmx.min.js",
+      "filename": "htmx.min.js",
+      "version": "1.9.10",
+      "size": 47755,
+      "sha256": "b3bdcf5c741897a53648b1207fff0469a0d61901429ba1f6e88f98ebd84e669e",
+      "source": "https://registry.npmjs.org/htmx.org/-/htmx.org-1.9.10.tgz",
+      "license": "BSD 2-Clause",
+      "member": "package/dist/htmx.min.js"
+    },
+    {
+      "path": "static/vendor/htmx/1.9.10/LICENSE",
+      "filename": "LICENSE",
+      "version": "1.9.10",
+      "size": 1325,
+      "sha256": "aaf7cde8da1892839eb8045213df5bbe555ffd6fdf6fdc74ca21f9c5848cea2f",
+      "source": "https://registry.npmjs.org/htmx.org/-/htmx.org-1.9.10.tgz",
+      "license": "BSD 2-Clause",
+      "member": "package/LICENSE"
+    },
+    {
+      "path": "static/vendor/natural-earth/5.1.2/LICENSE.md",
+      "filename": "LICENSE.md",
+      "version": "5.1.2",
+      "size": 4636,
+      "sha256": "2631b5b39b6d1acc56de75235109b5af2dbb4b0ac5a127b6f06185977247fd4b",
+      "source": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/f1890d9f152c896d250a77557a5751a93d494776/LICENSE.md",
+      "license": "Public domain",
+      "git_blob": "9dfbc3d55a4ab1dd758c253b2ee339888f632889"
+    },
+    {
+      "path": "static/vendor/natural-earth/5.1.2/ne_110m_admin_0_countries.geojson",
+      "filename": "ne_110m_admin_0_countries.geojson",
+      "version": "5.1.2",
+      "size": 838726,
+      "sha256": "6866c877d39cba9c357620878839b336d569f8c662d3cfab4cb1dbe2d39c977f",
+      "source": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/f1890d9f152c896d250a77557a5751a93d494776/geojson/ne_110m_admin_0_countries.geojson",
+      "license": "Public domain",
+      "git_blob": "1e6ab74c7042f97013be69ceec798be8e1aff27d"
+    }
+  ]
+}

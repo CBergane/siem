@@ -9,7 +9,7 @@
         <div>
             <h1 class="text-3xl font-bold text-white mb-2">Security Logs</h1>
             <p class="text-gray-400">
-                Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ total_count }} logs
+                Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ total_count }} logs{% if current_filters.hours %} · last {{ current_filters.hours }}h{% endif %}
             </p>
         </div>
         <div class="flex items-center space-x-3">
@@ -23,6 +23,8 @@
     <!-- Filters -->
     <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 animate-slide-in anim-delay-100">
         <form method="get" action="{% url 'logs:list' %}" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {% if current_filters.org %}<input type="hidden" name="org" value="{{ current_filters.org }}">{% endif %}
+            {% if current_filters.hours %}<input type="hidden" name="hours" value="{{ current_filters.hours }}">{% endif %}
             <!-- Date From -->
             <div>
                 <label class="block text-sm font-medium text-gray-300 mb-2">From Date</label>
@@ -192,8 +194,10 @@
                             <span class="px-2 py-1 bg-orange-500/20 text-orange-300 rounded text-xs font-semibold">High</span>
                             {% elif log.severity == 'medium' %}
                             <span class="px-2 py-1 bg-yellow-500/20 text-yellow-300 rounded text-xs font-semibold">Medium</span>
-                            {% else %}
+                            {% elif log.severity == 'low' %}
                             <span class="px-2 py-1 bg-blue-500/20 text-blue-300 rounded text-xs font-semibold">Low</span>
+                            {% else %}
+                            <span class="px-2 py-1 bg-slate-700 text-gray-300 rounded text-xs font-semibold">{{ log.severity|default:"Unknown" }}</span>
                             {% endif %}
                         </td>
                         <td class="px-6 py-4 text-sm text-gray-400 max-w-xs truncate">
@@ -222,22 +226,22 @@
             </div>
             <div class="flex space-x-2">
                 {% if page_obj.has_previous %}
-                <a href="?page=1{% for key, value in current_filters.items %}{% if value %}&{{ key }}={{ value }}{% endif %}{% endfor %}"
+                <a href="?page=1{% for key, value in current_filters.items %}{% if value %}&{{ key }}={{ value|urlencode }}{% endif %}{% endfor %}"
                    class="px-3 py-1 bg-slate-700 hover:bg-slate-600 text-gray-300 rounded transition-colors">
                     First
                 </a>
-                <a href="?page={{ page_obj.previous_page_number }}{% for key, value in current_filters.items %}{% if value %}&{{ key }}={{ value }}{% endif %}{% endfor %}"
+                <a href="?page={{ page_obj.previous_page_number }}{% for key, value in current_filters.items %}{% if value %}&{{ key }}={{ value|urlencode }}{% endif %}{% endfor %}"
                    class="px-3 py-1 bg-slate-700 hover:bg-slate-600 text-gray-300 rounded transition-colors">
                     Previous
                 </a>
                 {% endif %}
                 
                 {% if page_obj.has_next %}
-                <a href="?page={{ page_obj.next_page_number }}{% for key, value in current_filters.items %}{% if value %}&{{ key }}={{ value }}{% endif %}{% endfor %}"
+                <a href="?page={{ page_obj.next_page_number }}{% for key, value in current_filters.items %}{% if value %}&{{ key }}={{ value|urlencode }}{% endif %}{% endfor %}"
                    class="px-3 py-1 bg-slate-700 hover:bg-slate-600 text-gray-300 rounded transition-colors">
                     Next
                 </a>
-                <a href="?page={{ page_obj.paginator.num_pages }}{% for key, value in current_filters.items %}{% if value %}&{{ key }}={{ value }}{% endif %}{% endfor %}"
+                <a href="?page={{ page_obj.paginator.num_pages }}{% for key, value in current_filters.items %}{% if value %}&{{ key }}={{ value|urlencode }}{% endif %}{% endfor %}"
                    class="px-3 py-1 bg-slate-700 hover:bg-slate-600 text-gray-300 rounded transition-colors">
                     Last
                 </a>
@@ -250,7 +254,7 @@
 
 <script>
     function clearFilters() {
-        window.location.href = '{% url "logs:list" %}';
+        window.location.href = '{% url "logs:list" %}{% if current_filters.org %}?org={{ current_filters.org }}{% endif %}';
     }
 </script>
 {% endblock %}

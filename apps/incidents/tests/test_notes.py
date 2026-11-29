@@ -170,3 +170,67 @@ class IncidentNoteServiceTests(WorkflowTestCase):
         incident.refresh_from_db()
         self.assertEqual((incident.version, IncidentNote.objects.filter(incident=incident).count(),
             IncidentActivity.objects.filter(incident=incident).count()), (2, 1, 2))
+
+
+class IncidentNoteViewTests(WorkflowTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+        self.incident, _ = self.create_incident()
+        self.detail_url = reverse("incidents:detail", kwargs={"incident_id": self.incident.pk}) + f"?org={self.alpha.pk}"
+        self.note_url = reverse("incidents:add_note", kwargs={"incident_id": self.incident.pk}) + f"?org={self.alpha.pk}"
+
+    def test_csrf_post_authorization_read_access_and_method_restrictions(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.user)
+        self.assertEqual(csrf_client.post(self.note_url, {"body":"comment", "expected_version":1}).status_code, 403)
+        csrf_client.get(self.detail_url)
+        token = csrf_client.cookies["csrftoken"].value
+        response = csrf_client.post(self.note_url, {"body":"comment", "expected_version":1,
+            "csrfmiddlewaretoken":token})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.get(self.note_url).status_code, 405)
+
+        readonly = self.actors[(self.alpha.pk, "readonly")][0]
+        self.client.force_login(readonly)
+        detail = self.client.get(self.detail_url)
+        self.assertContains(detail, "comment")
+        self.assertNotContains(detail, 'name="body"')
+        self.assertEqual(self.client.post(self.note_url, {"body":"denied", "expected_version":2}).status_code, 403)
+        self.incident.refresh_from_db()
+        self.assertEqual((self.incident.version, IncidentNote.objects.filter(incident=self.incident).count()), (2, 1))
+
+    def test_writer_roles_and_tenant_scoping(self):
+        for role in ("admin", "analyst"):
+            actor = self.actors[(self.alpha.pk, role)][0]
+            self.client.force_login(actor)
+            response = self.client.post(self.note_url, {"body":role, "expected_version":self.incident.version})
+            self.assertEqual(response.status_code, 302)
+            self.incident.refresh_from_db()
+
+        foreign, _ = self.create_incident(actor=self.actors[(self.beta.pk, "owner")][0],
+            org=self.beta, alert=self.other_alert)
+        foreign_url = reverse("incidents:add_note", kwargs={"incident_id":foreign.pk}) + f"?org={self.alpha.pk}"
+        self.assertEqual(self.client.post(foreign_url, {"body":"hidden", "expected_version":1}).status_code, 404)
+        self.assertEqual(IncidentNote.objects.filter(incident=foreign).count(), 0)
+
+    def test_multiline_user_text_is_escaped_and_status_conflicts_are_clear(self):
+        payload = "<script>note-xss</script>\nsecond line"
+        response = self.client.post(self.note_url, {"body":payload, "expected_version":1})
+        self.assertEqual(response.status_code, 302)
+        detail = self.client.get(self.detail_url)
+        self.assertContains(detail, "&lt;script&gt;note-xss&lt;/script&gt;")
+        self.assertNotContains(detail, "<script>note-xss</script>")
+        self.assertContains(detail, "second line")
+        stale = self.client.post(self.note_url, {"body":"stale", "expected_version":1})
+        self.assertEqual(stale.status_code, 409)
+        self.assertContains(stale, "Note conflict", status_code=409)
+
+    def test_detail_shows_chronological_notes_and_writer_form(self):
+        self.client.post(self.note_url, {"body":"first", "expected_version":1})
+        self.incident.refresh_from_db()
+        self.client.post(self.note_url, {"body":"second", "expected_version":self.incident.version})
+        response = self.client.get(self.detail_url)
+        self.assertContains(response, "Investigation notes")
+        self.assertContains(response, 'name="body"')
+        self.assertLess(response.content.index(b"first"), response.content.index(b"second"))

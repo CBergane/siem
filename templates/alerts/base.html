@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% load static %}
+{% block body_class %}frc-siem frc-alerts bg-slate-900 text-gray-100 min-h-screen{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/siem-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/alerts.css' %}">
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/alerts.js' %}"></script>{% endblock %}

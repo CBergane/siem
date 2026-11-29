@@ -1,0 +1,37 @@
+/* Incident pages reuse the opt-in FRC primitives and local assets. */
+.frc-incidents :is(h1,h2,h3,.incident-id,.siem-code) { overflow-wrap: anywhere; }
+.frc-incidents :is(h3,dd) { margin: 0; }
+.frc-incidents h3 { font-size: .9375rem; font-weight: 600; }
+.incident-filters, .incident-form { display: grid; gap: .75rem; min-width: 0; }
+.incident-filters label, .incident-form label { display: grid; gap: .4rem; min-width: 0; font-size: .875rem; }
+.incident-filters select, .incident-form :is(input,textarea,select) { width: 100%; min-width: 0; }
+.incident-form textarea { resize: vertical; font-family: inherit; }
+.frc-incidents textarea:focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; box-shadow: none; }
+.incident-form .errorlist { margin: 0; color: #fda4af; }
+.incident-actions, .incident-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; }
+.incident-meta { color: #b0bed0; font-size: .8125rem; }
+.incident-list-item, .incident-source { display: grid; gap: .65rem; }
+.incident-detail-grid, .incident-source-grid { display: grid; gap: var(--siem-gap); min-width: 0; align-items: start; }
+.incident-assignment { display: grid; gap: .75rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--siem-border); }
+.incident-summary { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .6rem 1rem; font-size: .875rem; }
+.incident-summary dt { color: #b0bed0; }
+.incident-summary dd { overflow-wrap: anywhere; }
+.incident-pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; font-size: .8125rem; padding: .75rem; border: 1px solid var(--siem-border); border-radius: .5rem; background: #0f172a; }
+.incident-timeline { list-style: none; padding: 0; display: grid; gap: 1rem; }
+.incident-timeline li { border-left: 2px solid #475569; padding-left: 1rem; overflow-wrap: anywhere; }
+.incident-notes-list { list-style: none; padding: 0; display: grid; gap: .75rem; }
+.incident-note { min-width: 0; padding: .75rem; border: 1px solid var(--siem-border); border-radius: .5rem; background: #0f172a; }
+.incident-note-body { margin: .5rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.incident-note-form { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--siem-border); }
+.incident-lifecycle { display: grid; gap: .75rem; }
+.incident-lifecycle-actions { display: grid; gap: .75rem; }
+.incident-lifecycle-form { min-width: 0; padding: .75rem; border: 1px solid var(--siem-border); border-radius: .5rem; }
+.frc-incidents summary { cursor: pointer; padding-block: .75rem; min-height: 2.75rem; }
+.frc-incidents a:not(.siem-button) { text-decoration: underline; text-underline-offset: .2em; }
+.frc-incidents .siem-status[data-severity="critical"], .frc-incidents .siem-status[data-severity="high"] { color: #fda4af; border-color: #9f3651; background: #3b1725; }
+.frc-incidents .siem-status[data-severity="medium"] { color: #fde68a; border-color: #a16207; background: #382a10; }
+.frc-incidents .siem-status[data-severity="low"] { color: #93c5fd; border-color: #3b82a0; background: #102c40; }
+@media (min-width: 40rem) { .incident-filters { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (min-width: 48rem) { .incident-source-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (min-width: 64rem) { .incident-detail-grid { grid-template-columns: minmax(0,2fr) minmax(14rem,1fr); } }
+@media (min-width: 80rem) { .incident-filters { grid-template-columns: repeat(4,minmax(0,1fr)); } }

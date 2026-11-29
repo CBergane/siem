@@ -1,0 +1,25 @@
+/* Authenticated navigation only; keep the existing desktop layout above 1280px. */
+#desktop-navigation, #desktop-account { display: none; }
+#mobile-nav-toggle { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; border: 1px solid #64748b; border-radius: .5rem; color: #f1f5f9; background: #1e293b; }
+#mobile-nav-toggle[hidden] { display: none; }
+#mobile-nav-toggle:not([hidden]) + a { margin-left: .75rem; }
+#mobile-nav-toggle svg, .app-mobile-drawer svg { width: 1.25rem; height: 1.25rem; flex: none; }
+.app-mobile-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; padding: 0; width: min(22rem, calc(100vw - 2.75rem)); max-width: none; height: 100dvh; max-height: 100dvh; overflow: auto; color: #f1f5f9; background: #111c2e; border: 0; border-right: 1px solid #475569; box-shadow: 1rem 0 3rem #02061780; }
+.app-mobile-drawer:not([open]) { display: none; }
+.app-mobile-drawer[open] { display: flex; flex-direction: column; }
+.app-mobile-drawer::backdrop { background: #020617b8; }
+.app-mobile-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 1rem; border-bottom: 1px solid #334155; flex: none; }
+.app-mobile-heading h2 { margin: 0; color: #f1f5f9; font-size: 1.125rem; font-weight: 600; }
+.app-mobile-heading button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; min-width: 2.75rem; border: 1px solid #64748b; border-radius: .5rem; background: #1e293b; color: #f1f5f9; }
+.app-mobile-links { flex: 1; min-height: 0; padding: .75rem; overflow-y: auto; overscroll-behavior: contain; }
+.app-mobile-links a, .app-mobile-footer button { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 2.75rem; padding: .65rem .75rem; border-radius: .5rem; color: #e2e8f0; font-size: .9375rem; line-height: 1.5; text-align: left; }
+.app-mobile-links a:hover, .app-mobile-footer button:hover, .app-mobile-heading button:hover, #mobile-nav-toggle:hover { background: #334155; }
+.app-mobile-links h3 { margin: 1rem .75rem .25rem; color: #93c5fd; font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.app-mobile-footer { flex: none; padding: .75rem; border-top: 1px solid #334155; }
+.app-mobile-footer p { margin: 0 .75rem .5rem; color: #cbd5e1; font-size: .8125rem; overflow-wrap: anywhere; }
+.app-mobile-footer button { background: #1e293b; border: 1px solid #64748b; }
+#mobile-nav-toggle:focus-visible, .app-mobile-drawer :is(a, button):focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+@media (min-width: 1280px) {
+  #desktop-navigation, #desktop-account { display: flex; }
+  #mobile-nav-toggle, .app-mobile-drawer[open] { display: none; }
+}

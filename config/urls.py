@@ -24,6 +24,7 @@ urlpatterns = [
 
     path("logs/", include("apps.logs.urls")),
     path("alerts/", include("apps.alerts.urls")),
+    path("incidents/", include("apps.incidents.urls")),
     path("organizations/", include("apps.organizations.urls")),
 ]
 

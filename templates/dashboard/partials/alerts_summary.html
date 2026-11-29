@@ -1,0 +1,23 @@
+{% load tz %}
+{% localtime off %}
+<section id="dashboard-alerts" class="dashboard-panel dashboard-alerts" aria-labelledby="alerts-heading">
+    <h2 id="alerts-heading"><i data-lucide="bell" aria-hidden="true"></i>Active alerts</h2>
+    <p class="dashboard-caption">Last 24 hours · UTC · at page load</p>
+    <p class="dashboard-caption"><time datetime="{{ alert_window_start|date:'c' }}">{{ alert_window_start|date:'Y-m-d H:i:s' }}</time> – <time datetime="{{ alert_window_end|date:'c' }}">{{ alert_window_end|date:'Y-m-d H:i:s' }}</time> UTC</p>
+    <dl class="dashboard-alert-stats">
+        <div><dt>Unacknowledged</dt><dd>{{ alert_summary.unacknowledged }}</dd></div>
+        <div><dt>Unacknowledged high + critical</dt><dd>{{ alert_summary.high_critical }}</dd></div>
+    </dl>
+    <p class="dashboard-caption">Alert records, separate from event statistics. Server filter does not apply to alerts.</p>
+    <h3 class="dashboard-caption">Recent unacknowledged alerts · up to 5</h3>
+    <ol class="dashboard-ranking dashboard-alert-list">
+        {% for alert in recent_unacknowledged_alerts %}
+        <li><a class="dashboard-alert-row" href="{% url 'alerts:alert_history' %}?hours=24&amp;acknowledged=no&amp;rule={{ alert.alert_rule_id }}&amp;org={{ alert.organization_id }}">
+            <span class="dashboard-event-title"><span class="dashboard-badge" data-severity="{{ alert.severity }}">{% if alert.severity == 'critical' or alert.severity == 'high' or alert.severity == 'medium' or alert.severity == 'low' %}{{ alert.get_severity_display }}{% else %}Unrecognized severity{% endif %}</span><span>{{ alert.alert_rule.name }}</span></span>
+            <span class="dashboard-event-detail">{{ alert.organization.name }} · <time datetime="{{ alert.triggered_at|date:'c' }}">{{ alert.triggered_at|date:'Y-m-d H:i:s' }} UTC</time></span>
+        </a></li>
+        {% empty %}<li class="dashboard-empty">No unacknowledged alerts in the last 24 hours in this organization scope.</li>{% endfor %}
+    </ol>
+    <a class="dashboard-link" href="{% url 'alerts:alert_history' %}?hours=24&amp;acknowledged=no{% if current_org %}&amp;org={{ current_org }}{% endif %}">All unacknowledged alerts <span aria-hidden="true">→</span></a>
+</section>
+{% endlocaltime %}

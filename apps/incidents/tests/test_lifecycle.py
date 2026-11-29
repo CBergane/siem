@@ -188,3 +188,69 @@ class IncidentLifecycleServiceTests(WorkflowTestCase):
         self.assertEqual((incident.status, incident.version,
             IncidentActivity.objects.filter(incident=incident, kind="status_changed").count()),
             ("investigating", 2, 1))
+
+
+class IncidentLifecycleViewTests(WorkflowTestCase):
+    def setUp(self):
+        super().setUp()
+        self.incident, _ = self.create_incident()
+        self.url = reverse("incidents:lifecycle", kwargs={"incident_id": self.incident.pk}) + f"?org={self.alpha.pk}"
+        self.client = Client()
+        self.client.force_login(self.user)
+
+    def post(self, *, target="investigating", explanation="", version=None):
+        return self.client.post(self.url, {"to_status": target, "explanation": explanation,
+            "expected_version": self.incident.version if version is None else version})
+
+    def test_csrf_post_authorization_and_http_method(self):
+        csrf = Client(enforce_csrf_checks=True)
+        csrf.force_login(self.user)
+        self.assertEqual(csrf.get(self.url).status_code, 405)
+        self.assertEqual(csrf.post(self.url, {"to_status":"investigating", "expected_version":1}).status_code, 403)
+        csrf.get(reverse("incidents:detail", kwargs={"incident_id":self.incident.pk})+f"?org={self.alpha.pk}")
+        token = csrf.cookies["csrftoken"].value
+        response = csrf.post(self.url, {"csrfmiddlewaretoken":token, "to_status":"investigating", "expected_version":1},
+            HTTP_REFERER="http://testserver/incidents/")
+        self.assertEqual(response.status_code, 302)
+        self.incident.refresh_from_db()
+        admin = self.actors[(self.alpha.pk, "admin")][0]
+        self.client.force_login(admin)
+        self.assertEqual(self.post(target="resolved", explanation="Admin resolution").status_code, 302)
+
+    def test_readonly_and_unassigned_analyst_direct_posts_are_rejected(self):
+        readonly = self.actors[(self.alpha.pk, "readonly")][0]
+        self.client.force_login(readonly)
+        self.assertEqual(self.post().status_code, 403)
+        analyst = self.actors[(self.alpha.pk, "analyst")][0]
+        self.client.force_login(analyst)
+        self.assertEqual(self.post().status_code, 403)
+        self.incident.refresh_from_db()
+        self.assertEqual((self.incident.status, self.incident.version,
+            IncidentActivity.objects.filter(incident=self.incident).count()), ("new", 1, 1))
+        foreign, _ = self.create_incident(actor=self.actors[(self.beta.pk, "owner")][0],
+            org=self.beta, alert=self.other_alert)
+        foreign_url = reverse("incidents:lifecycle", kwargs={"incident_id":foreign.pk}) + f"?org={self.alpha.pk}"
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.post(foreign_url, {"to_status":"investigating", "expected_version":1}).status_code, 404)
+        foreign.refresh_from_db()
+        self.assertEqual((foreign.status, foreign.version, IncidentActivity.objects.filter(incident=foreign).count()), ("new", 1, 1))
+
+    def test_explanation_validation_and_status_history_rendering(self):
+        self.assertEqual(self.post(target="resolved", explanation="Summary").status_code, 400)
+        self.assertEqual(self.post(explanation="").status_code, 302)
+        self.incident.refresh_from_db()
+        self.assertEqual(self.post(target="resolved", explanation="Resolution summary").status_code, 302)
+        detail = self.client.get(reverse("incidents:detail", kwargs={"incident_id":self.incident.pk})+f"?org={self.alpha.pk}")
+        self.assertContains(detail, "Lifecycle history")
+        self.assertContains(detail, "New")
+        self.assertContains(detail, "Investigating")
+        self.assertContains(detail, "Resolution summary")
+        self.assertContains(detail, "Resolution")
+
+    def test_detail_actions_follow_role_assignment_and_status(self):
+        detail = self.client.get(reverse("incidents:detail", kwargs={"incident_id":self.incident.pk})+f"?org={self.alpha.pk}")
+        self.assertContains(detail, "Begin investigation")
+        self.assertNotContains(detail, "Close incident")
+        readonly = self.actors[(self.alpha.pk, "readonly")][0]
+        self.client.force_login(readonly)
+        self.assertNotContains(self.client.get(reverse("incidents:detail", kwargs={"incident_id":self.incident.pk})+f"?org={self.alpha.pk}"), "Begin investigation")

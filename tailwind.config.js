@@ -5,6 +5,7 @@ module.exports = {
     './apps/**/templates/**/*.html',
     './apps/**/forms.py',
     './static/**/*.js',
+    '!./static/vendor/**',
   ],
   theme: {
     extend: {

@@ -1,0 +1,20 @@
+{% extends "incidents/base.html" %}
+{% load tz %}
+{% block title %}Create incident - Firewall Report Center{% endblock %}
+{% block content %}{% localtime off %}
+<div class="siem-page">
+  <header class="siem-header"><div><p class="siem-caption">{{ scope_label }}</p><h1>Create incident from alert</h1><p class="siem-muted">Start a New, unassigned investigation. Alert acknowledgment and source evidence stay unchanged.</p></div><a class="siem-button" href="{% url 'incidents:list' %}{{ scope_query }}">Incidents</a></header>
+  <section class="siem-card"><h2>Source alert</h2><p>{{ source_alert.alert_rule.name }}</p><p class="siem-caption">{{ source_alert.organization.name }} · {{ source_alert.triggered_at|date:'Y-m-d H:i:s' }} UTC · {{ source_alert.event_count }} recorded events</p><p class="siem-code">{{ source_alert.id }}</p></section>
+  <section class="siem-card">
+    <form method="post" class="incident-form" aria-label="Create incident">
+      {% csrf_token %}
+      <label for="{{ form.title.id_for_label }}">Title {{ form.title }}</label><div id="id_title_errors">{{ form.title.errors }}</div>
+      <label for="{{ form.description.id_for_label }}">Description {{ form.description }}</label><div id="id_description_errors">{{ form.description.errors }}</div>
+      <p class="siem-caption" id="incident-description-help">Plain text, up to 20,000 characters. Redact passwords, tokens and credentials. Title, description and severity are creation-only in this phase.</p>
+      <label for="{{ form.severity.id_for_label }}">Incident severity {{ form.severity }}</label><div id="id_severity_errors">{{ form.severity.errors }}</div>
+      <p class="siem-caption">Confirm the incident priority. The recorded alert severity is a suggestion; it does not establish a confirmed attack.</p>
+      {{ form.non_field_errors }}
+      <div class="incident-actions"><button type="submit" class="siem-button siem-button--primary">Create incident</button><a class="siem-button" href="{% url 'alerts:alert_history' %}{{ scope_query }}">Cancel</a></div>
+    </form>
+  </section>
+</div>{% endlocaltime %}{% endblock %}

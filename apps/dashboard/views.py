@@ -20,6 +20,7 @@ from django.db.models.functions import TruncHour, TruncMinute
 from apps.logs.models import SecurityLog, ServerAlias, InventorySnapshot
 from apps.logs.windows import event_window
 from apps.organizations.scope import security_org_ids as _get_user_org_ids
+from apps.alerts.models import AlertHistory
 
 logger = logging.getLogger(__name__)
 
@@ -286,6 +287,7 @@ def agents_install(request):
 
     context = {
         "frc_url": base_url,
+        "current_org": str(user_orgs[0]) if len(user_orgs) == 1 else "",
     }
     return render(request, "dashboard/agents_install.html", context)
 
@@ -372,7 +374,24 @@ def dashboard_overview(request):
     critical_count = logs.filter(severity__in=["critical", "high"]).count()
     blocked_count = logs.filter(action__in=["deny", "ban", "rate_limit"]).count()
 
+    # Alert records have no reliable server relationship; reuse only org/time scope.
+    active_alerts = AlertHistory.objects.filter(
+        organization_id__in=user_orgs, acknowledged=False,
+        triggered_at__gte=time_range, triggered_at__lte=now,
+    )
+    alert_summary = active_alerts.aggregate(
+        unacknowledged=Count("id"),
+        high_critical=Count("id", filter=Q(severity__in=["high", "critical"])),
+    )
+    recent_unacknowledged_alerts = active_alerts.select_related(
+        "alert_rule", "organization"
+    ).order_by("-triggered_at", "-pk")[:5]
+
     context = {
+        "alert_summary": alert_summary,
+        "recent_unacknowledged_alerts": recent_unacknowledged_alerts,
+        "alert_window_start": time_range,
+        "alert_window_end": now,
         "total_logs": total_logs,
         "action_stats": action_stats,
         "severity_stats": severity_stats,
@@ -384,6 +403,7 @@ def dashboard_overview(request):
         "time_range_hours": 24,
         "servers": servers,
         "current_server": server_filter,  # IMPORTANT: hostname string
+        "current_org": str(user_orgs[0]) if len(user_orgs) == 1 else "",
         "current_server_display": current_server_display,
     }
     return render(request, "dashboard/overview.html", context)
@@ -465,6 +485,7 @@ def inventory_overview(request):
         "current_server": server_filter,
         "current_server_display": current_server_display,
         "server_options": server_options,
+        "current_org": str(user_orgs[0]) if len(user_orgs) == 1 else "",
     }
     return render(request, "dashboard/inventory.html", context)
 

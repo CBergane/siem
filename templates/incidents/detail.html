@@ -1,0 +1,76 @@
+{% extends "incidents/base.html" %}
+{% load tz %}
+{% block title %}Incident detail - Firewall Report Center{% endblock %}
+{% block content %}{% localtime off %}
+<div class="siem-page">
+  <header class="siem-header"><div><p class="siem-caption">{{ incident.organization.name }}</p><h1>{{ incident.title }}</h1><p class="siem-code incident-id">{{ incident.id }}</p></div><a class="siem-button" href="{{ list_url }}">Incidents</a></header>
+  <div class="incident-detail-grid">
+    <section class="siem-card"><h2>Description</h2>{% if incident.description %}<pre class="incident-pre" tabindex="0" role="region" aria-label="Incident description">{{ incident.description }}</pre>{% else %}<p class="siem-empty">No description recorded.</p>{% endif %}</section>
+    <section class="siem-card"><h2>Investigation summary</h2><dl class="incident-summary"><dt>Status</dt><dd><span class="siem-status">{{ incident.get_status_display }}</span></dd><dt>Incident severity</dt><dd><span class="siem-status" data-severity="{{ incident.severity }}">{{ incident.get_severity_display }}</span></dd><dt>Assignee</dt><dd>{% if incident.assignee_member %}{{ incident.assignee_member.user.username|default:'Member unavailable' }}{% if not assignee_eligible %} · no longer eligible{% endif %}{% else %}Unassigned{% endif %}</dd><dt>Created</dt><dd><time datetime="{{ incident.created_at|date:'c' }}">{{ incident.created_at|date:'Y-m-d H:i:s' }} UTC</time></dd><dt>Created by</dt><dd>{{ incident.created_by_member.user.username|default:'Member unavailable' }}</dd></dl>
+      {% if incident.status == 'new' or incident.status == 'investigating' %}<div class="incident-assignment"><h3>Assignment</h3>
+        {% if can_assign_self %}<form method="post" action="{% url 'incidents:assignment' incident.pk %}?org={{ incident.organization_id }}" class="incident-actions">{% csrf_token %}<input type="hidden" name="expected_version" value="{{ incident.version }}"><input type="hidden" name="action" value="self"><button class="siem-button" type="submit">Assign to me</button></form>{% endif %}
+        {% if can_manage_assignments %}<form method="post" action="{% url 'incidents:assignment' incident.pk %}?org={{ incident.organization_id }}" class="incident-form">{% csrf_token %}<input type="hidden" name="expected_version" value="{{ incident.version }}"><input type="hidden" name="action" value="member"><label for="assignment-member">Assign to team member<select id="assignment-member" name="assignee_member_id" required><option value="">Select an eligible member</option>{% for candidate in eligible_members %}<option value="{{ candidate.pk }}" {% if incident.assignee_member_id == candidate.pk %}selected{% endif %}>{{ candidate.user.username }} · {{ candidate.get_role_display }}</option>{% endfor %}</select></label><button class="siem-button siem-button--primary" type="submit">Assign member</button></form>{% endif %}
+        {% if can_unassign %}<form method="post" action="{% url 'incidents:assignment' incident.pk %}?org={{ incident.organization_id }}" class="incident-actions">{% csrf_token %}<input type="hidden" name="expected_version" value="{{ incident.version }}"><input type="hidden" name="action" value="unassign"><button class="siem-button" type="submit">{% if can_manage_assignments %}Unassign{% else %}Unassign me{% endif %}</button></form>{% endif %}
+      </div>{% endif %}</section>
+  </div>
+  <section class="siem-card incident-lifecycle" aria-labelledby="incident-lifecycle-title">
+    <div><h2 id="incident-lifecycle-title">Lifecycle actions</h2><p class="siem-caption">Current status: {{ incident.get_status_display }}</p></div>
+    {% if lifecycle_actions %}<div class="incident-lifecycle-actions">
+      {% for action in lifecycle_actions %}
+      <form method="post" action="{% url 'incidents:lifecycle' incident.pk %}?org={{ incident.organization_id }}" class="incident-form incident-lifecycle-form">
+        {% csrf_token %}
+        <input type="hidden" name="expected_version" value="{{ incident.version }}">
+        <input type="hidden" name="to_status" value="{{ action.status }}">
+        {% if action.requires_explanation %}
+        <label for="lifecycle-explanation-{{ action.status }}">{{ action.explanation_label }}
+          <textarea id="lifecycle-explanation-{{ action.status }}" name="explanation" class="siem-input" rows="3" maxlength="20000" required aria-describedby="lifecycle-help-{{ action.status }}"></textarea>
+        </label>
+        <p id="lifecycle-help-{{ action.status }}" class="siem-caption">Required and retained as immutable lifecycle history.</p>
+        {% endif %}
+        <button class="siem-button siem-button--primary" type="submit">{{ action.label }}</button>
+      </form>
+      {% endfor %}
+    </div>{% else %}<p class="siem-empty">No lifecycle actions are available for your current role, assignment, or incident status.</p>{% endif %}
+  </section>
+  <section class="siem-page" aria-label="Linked source alerts"><h2>Linked source alerts</h2>
+  {% if can_link_alerts %}
+  <form method="post" action="{% url 'incidents:link_alert' incident.pk %}?org={{ incident.organization_id }}" class="siem-card incident-form">
+    {% csrf_token %}{{ alert_link_form.expected_version }}
+    <label for="{{ alert_link_form.alert_id.id_for_label }}">Link an existing alert by ID</label>
+    {{ alert_link_form.alert_id }}
+    <p id="incident-alert-link-help" class="siem-caption">Enter the full alert ID from this organization. The association is retained in immutable incident history.</p>
+    <button class="siem-button siem-button--primary" type="submit">Link alert</button>
+  </form>
+  {% endif %}
+  {% for link in links %}<article class="siem-card incident-source"><div class="siem-header"><h3>{{ link.alert.alert_rule.name }}</h3><a class="siem-button" href="{{ link.history_url }}">View alert rule history</a></div><p class="siem-code">{{ link.alert.id }}</p><p class="siem-caption">{{ link.alert.triggered_at|date:'Y-m-d H:i:s' }} UTC · {{ link.alert.event_count }} recorded events · {% if link.alert.acknowledged %}Acknowledged{% else %}Unacknowledged{% endif %}{% if link.alert.deleted_at %} · Archived source{% endif %}</p>
+    <p class="siem-caption">Original stored alert snapshot, with sensitive fields withheld. Event counts describe the source alert; they are not incident or SecurityLog row counts.</p>
+    <details><summary>Inspect stored snapshot and delivery results</summary><div class="incident-source-grid">
+      <section><h3>Top source IPs</h3>{% for item in link.snapshot.ips %}<p><span class="siem-code">{{ item.ip }}</span> · {{ item.count }} <a href="{{ item.url }}">Search current logs for IP</a></p>{% empty %}<p class="siem-empty">No IP breakdown recorded.</p>{% endfor %}<p class="siem-caption">Current authorized search, not exact contributing events.</p></section>
+      <section><h3>Associated countries</h3>{% for item in link.snapshot.countries %}<p><span class="flag-slot" data-cc="{{ item.code }}">🌐</span> {{ item.name }} · {{ item.count }}</p>{% empty %}<p class="siem-empty">No country breakdown recorded.</p>{% endfor %}</section>
+      <section><h3>Notification outcomes</h3>{% for outcome in link.snapshot.deliveries %}<p>{{ outcome.type|capfirst }} · {{ outcome.status }}</p>{% empty %}<p class="siem-empty">No notification results recorded.</p>{% endfor %}<p class="siem-caption">Configuration, addresses and raw errors withheld.</p></section>
+    </div><pre class="incident-pre" tabindex="0" role="region" aria-label="Safe source alert snapshot">{{ link.snapshot.json }}</pre></details>
+  </article>{% empty %}<p class="siem-empty">No linked source alert is available.</p>{% endfor %}
+  {% if links.paginator.num_pages > 1 %}<nav class="siem-header" aria-label="Source alert pagination">{% if previous_links %}<a href="{{ previous_links }}" class="siem-button">Previous alerts</a>{% endif %}<span class="siem-caption">Page {{ links.number }} of {{ links.paginator.num_pages }}</span>{% if next_links %}<a href="{{ next_links }}" class="siem-button">Next alerts</a>{% endif %}</nav>{% endif %}
+  </section>
+  <section class="siem-card incident-notes" aria-labelledby="incident-notes-title">
+    <h2 id="incident-notes-title">Investigation notes</h2>
+    <ol class="incident-notes-list">
+      {% for note in notes %}
+      <li class="incident-note">
+        <div class="siem-header"><strong>{{ note.author_member.user.username|default:'Member unavailable' }}</strong><time class="siem-caption" datetime="{{ note.created_at|date:'c' }}">{{ note.created_at|date:'Y-m-d H:i:s' }} UTC</time></div>
+        <p class="incident-note-body">{{ note.body }}</p>
+      </li>
+      {% empty %}<li class="siem-empty">No investigation notes have been added.</li>{% endfor %}
+    </ol>
+    {% if can_add_notes %}
+    <form method="post" action="{% url 'incidents:add_note' incident.pk %}?org={{ incident.organization_id }}" class="incident-form incident-note-form">
+      {% csrf_token %}{{ note_form.expected_version }}
+      <label for="{{ note_form.body.id_for_label }}">Add an investigation note</label>
+      {{ note_form.body }}
+      <p id="incident-note-help" class="siem-caption">Notes are append-only. Add a follow-up note to correct or clarify an earlier entry.</p>
+      <button class="siem-button siem-button--primary" type="submit">Add note</button>
+    </form>
+    {% endif %}
+  </section>
+  <section class="siem-card"><h2>Audit history</h2><h3>Lifecycle history</h3><ol class="incident-timeline">{% for entry in activity %}<li><div class="siem-header"><strong>{{ entry.get_kind_display }}</strong><span class="siem-caption">Revision {{ entry.sequence }}</span></div><p>{{ entry.actor_member.user.username|default:'Member unavailable' }} · {{ entry.actor_role_snapshot }}</p>{% if entry.kind == 'assignment_changed' %}<p>Assignment: {% if entry.previous_assignee %}{% if entry.previous_assignee.deleted_at or not entry.previous_assignee.user.is_active %}Member unavailable{% else %}{{ entry.previous_assignee.user.username|default:'Member unavailable' }}{% endif %}{% else %}Unassigned{% endif %} → {% if entry.new_assignee %}{% if entry.new_assignee.deleted_at or not entry.new_assignee.user.is_active %}Member unavailable{% else %}{{ entry.new_assignee.user.username|default:'Member unavailable' }}{% endif %}{% else %}Unassigned{% endif %}</p>{% elif entry.kind == 'alert_linked' %}<p>Alert: <span class="siem-code">{{ entry.alert_id }}</span></p>{% elif entry.kind == 'status_changed' %}<p>Status: {{ entry.from_status|capfirst }} → {{ entry.to_status|capfirst }}</p>{% if entry.note %}<p><strong>{{ entry.note.get_purpose_display }}:</strong> {{ entry.note.body }}</p>{% endif %}{% endif %}<time class="siem-caption" datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:'Y-m-d H:i:s' }} UTC</time></li>{% endfor %}</ol>{% if activity.paginator.num_pages > 1 %}<nav class="siem-header" aria-label="Audit pagination">{% if previous_activity %}<a class="siem-button" href="{{ previous_activity }}">Newer activity</a>{% endif %}<span class="siem-caption">Page {{ activity.number }} of {{ activity.paginator.num_pages }}</span>{% if next_activity %}<a class="siem-button" href="{{ next_activity }}">Older activity</a>{% endif %}</nav>{% endif %}<p class="siem-caption">Alert acknowledgment and incident resolution are separate. Source records are preserved.</p></section>
+</div>{% endlocaltime %}{% endblock %}

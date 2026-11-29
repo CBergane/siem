@@ -21,7 +21,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center gap-3">
             <div class="flex items-center space-x-2">
                 {% for option in hours_options %}
-                    <a href="?hours={{ option }}{% if history_mode and current_server %}&view=history&server={{ current_server|urlencode }}{% endif %}"
+                    <a href="?hours={{ option }}{% if current_org %}&amp;org={{ current_org }}{% endif %}{% if history_mode and current_server %}&view=history&server={{ current_server|urlencode }}{% endif %}"
                        class="px-3 py-1 text-xs rounded-lg transition-colors {% if hours == option %}bg-blue-600 text-white hover:bg-blue-700{% else %}bg-slate-700 text-gray-300 hover:bg-slate-600{% endif %}">
                         {% if option == 24 %}24h{% elif option == 72 %}3d{% else %}7d{% endif %}
                     </a>
@@ -33,7 +33,7 @@
                     <i data-lucide="server" class="w-4 h-4 inline"></i> Server:
                 </label>
                 <select name="server"
-                        onchange="if (this.value) { window.location.href='?view=history&hours={{ hours }}&server=' + encodeURIComponent(this.value); } else { window.location.href='?hours={{ hours }}'; }"
+                        onchange="if (this.value) { window.location.href='?view=history&hours={{ hours }}{% if current_org %}&amp;org={{ current_org }}{% endif %}&server=' + encodeURIComponent(this.value); } else { window.location.href='?hours={{ hours }}{% if current_org %}&amp;org={{ current_org }}{% endif %}'; }"
                         class="px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-blue-500">
                     <option value="">All Servers</option>
                     {% for option in server_options %}
@@ -45,7 +45,7 @@
                 </select>
             </div>
             {% if history_mode %}
-            <a href="{% url 'dashboard:inventory_overview' %}"
+            <a href="{% url 'dashboard:inventory_overview' %}{% if current_org %}?org={{ current_org }}{% endif %}"
                class="px-3 py-2 rounded-lg text-xs bg-slate-700 text-gray-300 hover:bg-slate-600 transition-colors">
                 Back to latest
             </a>
@@ -181,13 +181,13 @@
         </div>
         <div class="flex items-center space-x-2">
             {% if page_obj.has_previous %}
-            <a href="?view=history&server={{ current_server|urlencode }}&hours={{ hours }}&page={{ page_obj.previous_page_number }}"
+            <a href="?view=history&server={{ current_server|urlencode }}&hours={{ hours }}&page={{ page_obj.previous_page_number }}{% if current_org %}&amp;org={{ current_org }}{% endif %}"
                class="px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors">
                 Previous
             </a>
             {% endif %}
             {% if page_obj.has_next %}
-            <a href="?view=history&server={{ current_server|urlencode }}&hours={{ hours }}&page={{ page_obj.next_page_number }}"
+            <a href="?view=history&server={{ current_server|urlencode }}&hours={{ hours }}&page={{ page_obj.next_page_number }}{% if current_org %}&amp;org={{ current_org }}{% endif %}"
                class="px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors">
                 Next
             </a>
