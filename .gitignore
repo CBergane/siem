@@ -57,3 +57,17 @@ docker-compose.override.yml
 *.key
 *.crt
 config/settings.py.backup
+
+# Local backups and private verification captures (repository root only)
+/backup_*.sql
+/backup_*.sql.gz
+/backups/
+/*.dump
+/*.sqlite3
+/*.sqlite3-wal
+/*.sqlite3-shm
+/.pgpass
+/*.pgpass
+/accounts.json
+/accounts.private.json
+/*.har

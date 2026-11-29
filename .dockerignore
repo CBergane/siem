@@ -15,3 +15,26 @@ media
 *.pem
 *.key
 *.crt
+
+# Private local captures and database material are never build inputs.
+**/.env
+**/.env.*
+!.env.example
+**/.pgpass*
+**/*.pgpass
+/accounts.json
+**/accounts.private.json
+/*.sql
+/*.sql.gz
+/backups/
+**/*.dump
+**/*.dump.gz
+**/*.bak
+**/*.backup
+**/*.har
+/.aws/
+/.codex/
+/.agents/
+/.superpowers/
+/test-results/
+/playwright-report/

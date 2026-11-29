@@ -343,7 +343,7 @@ class PublicRequestAccessBehaviorTests(TestCase):
         client = Client(enforce_csrf_checks=True)
         client.get(reverse("request_join"))
         with mock.patch.dict(os.environ, {"ENABLE_DISCORD_NOTIFICATIONS": "true",
-                                          "DISCORD_WEBHOOK_URL": "https://notifications.invalid/synthetic"}):
+                                          "DISCORD_WEBHOOK_URL": "https://discord.com/api/webhooks/R6B2_FAKE_ID/R6B2_FAKE_PATH_MARKER"}):
             response = client.post(reverse("request_join"), {
                 "email": " New@Example.com ", "full_name": " Synthetic User ", "company": " Example ",
                 "message": " Synthetic request ",
@@ -458,7 +458,7 @@ class JoinRequestNotificationTests(TestCase):
         mock_post.return_value.status_code = 204
         with mock.patch.dict(
             os.environ,
-            {"ENABLE_DISCORD_NOTIFICATIONS": "true", "DISCORD_WEBHOOK_URL": "https://discord.com/api/webhooks/1443243068559200337/9jl8IctoAgIEBKYpFwlOynaXaYWL2ESZVV3B4GuZN64YVx1jBty0h3vBDJmAM4U3VBUO"},
+            {"ENABLE_DISCORD_NOTIFICATIONS": "true", "DISCORD_WEBHOOK_URL": "https://discord.com/api/webhooks/R6B2_FAKE_ID/R6B2_FAKE_PATH_MARKER"},
             clear=False,
         ):
             response = self.client.post(
