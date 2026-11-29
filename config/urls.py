@@ -1,7 +1,8 @@
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
 from django.conf import settings
 from django.conf.urls.static import static
+from apps.core.auth_redirects import AccountConfirmEmailView
 from apps.core import views as core_views
 from apps.organizations import views as org_views
 
@@ -17,6 +18,8 @@ urlpatterns = [
     path("api/v1/ingest/", include("apps.ingest.urls")),
 
     # allauth
+    re_path(r"^accounts/confirm-email/(?P<key>[-:\w]+)/$", AccountConfirmEmailView.as_view(),
+            name="account_confirm_email"),
     path("accounts/", include("allauth.urls")),
 
     # dashboard (ONLY ONCE)

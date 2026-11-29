@@ -79,6 +79,7 @@ MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    'apps.core.auth_audit.AuthenticationAuditMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -87,7 +88,31 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'django_htmx.middleware.HtmxMiddleware',
     'allauth.account.middleware.AccountMiddleware',  # <-- DENNA SAKNADE!
+    'apps.core.auth_throttle_guard.SharedAuthenticationThrottleMiddleware',
 ]
+
+# Explicit local activation only; malformed activation/configuration fails closed.
+AUTH_THROTTLE_ENABLED = {'false': False, '0': False, 'true': True, '1': True}.get(
+    env('AUTH_THROTTLE_ENABLED', default='false').strip().lower())
+AUTH_THROTTLE_REDIS_URL = env('AUTH_THROTTLE_REDIS_URL', default='')
+AUTH_THROTTLE_HMAC_KEY = env('AUTH_THROTTLE_HMAC_KEY', default='')
+AUTH_THROTTLE_NAMESPACE = env('AUTH_THROTTLE_NAMESPACE', default='passwords')
+
+AUTH_AUDIT_ENABLED = env.bool('AUTH_AUDIT_ENABLED', default=False)
+LOGGING['handlers']['authentication_audit'] = {
+    'class': 'apps.core.auth_audit.AuthenticationAuditHandler',
+    'level': 'INFO', 'stream': 'ext://sys.stderr',
+}
+LOGGING['loggers']['siem.auth_audit'] = {
+    'handlers': ['authentication_audit'], 'level': 'INFO', 'propagate': False,
+}
+LOGGING['handlers']['authentication_audit_warning'] = {
+    'class': 'apps.core.auth_audit.AuthenticationAuditWarningHandler',
+    'level': 'WARNING', 'stream': 'ext://sys.stderr',
+}
+LOGGING['loggers']['apps.core.auth_audit'] = {
+    'handlers': ['authentication_audit_warning'], 'level': 'WARNING', 'propagate': False,
+}
 
 ROOT_URLCONF = 'config.urls'
 
@@ -123,6 +148,9 @@ if 'DB_HOST' in os.environ:
     }}
 else:
     DATABASES = {'default': env.db('DATABASE_URL', default='sqlite:///db.sqlite3')}
+
+# Independent, explicit opt-in; never substitute the default database for this alias.
+AUTH_AUDIT_STORAGE_ENABLED = env.bool('AUTH_AUDIT_STORAGE_ENABLED', default=False)
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -199,6 +227,7 @@ EMAIL_BACKEND = env('EMAIL_BACKEND', default='django.core.mail.backends.console.
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='noreply@firewall-center.local')
 
 # Allauth
+ACCOUNT_ADAPTER = 'apps.core.auth_redirects.AccountRedirectAdapter'
 ACCOUNT_LOGIN_METHODS = {'email'}
 ACCOUNT_SIGNUP_FIELDS = ['email*', 'password1*', 'password2*']
 ACCOUNT_EMAIL_VERIFICATION = 'optional'

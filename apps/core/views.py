@@ -1,5 +1,7 @@
+from .auth_audit import owns_request
 # apps/core/views.py
 import logging
+import ipaddress
 import os
 import requests
 
@@ -8,20 +10,21 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import AuthenticationForm
-from django.http import JsonResponse, HttpResponseForbidden
+from django.db import transaction
+from django.http import JsonResponse, HttpResponseForbidden, HttpResponseRedirect
 from django.shortcuts import redirect, render, get_object_or_404
 from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import TemplateView
 from django.core.cache import cache
 
-from apps.alerts.services.validators import WebhookValidator
 from apps.logs.models import SecurityLog, ServerAlias
 from apps.organizations.models import APIKey, Agent, Organization, OrganizationMember
+from apps.alerts.services.validators import WebhookValidator
 
-from .forms import JoinRequestForm
+from .forms import EmailAuthenticationForm, JoinRequestForm
 from .models import JoinRequest
+from .auth_redirects import is_safe_auth_redirect
 
 logger = logging.getLogger(__name__)
 
@@ -201,11 +204,15 @@ class LandingPageView(TemplateView):
         return context
 
 
-def get_client_ip(request) -> str:
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "")
+def get_client_ip(request) -> str | None:
+    peer = request.META.get("REMOTE_ADDR")
+    # Scoped IPv6 values are not valid identities for the existing PostgreSQL field.
+    if not isinstance(peer, str) or "%" in peer:
+        return None
+    try:
+        return str(ipaddress.ip_address(peer))
+    except ValueError:
+        return None
 
 
 def get_user_organization(user):
@@ -223,7 +230,7 @@ def custom_login_view(request):
         return redirect("dashboard:overview")
 
     if request.method == "POST":
-        form = AuthenticationForm(request, data=request.POST)
+        form = EmailAuthenticationForm(request, data=request.POST)
         ip_address = get_client_ip(request)
 
         if form.is_valid():
@@ -231,44 +238,47 @@ def custom_login_view(request):
             login(request, user)
             messages.success(request, f"Welcome back, {user.get_username()}!")
 
-            org = get_user_organization(user)
+            if not owns_request(request):
+                org = get_user_organization(user)
 
-            # Only log if org exists (organization is NOT NULL)
-            if org:
-                try:
-                    SecurityLog.objects.create(
-                        organization=org,
-                        source_type="auth",
-                        source_host=request.get_host(),
-                        timestamp=timezone.now(),
-                        src_ip=ip_address,
-                        user_agent=request.META.get("HTTP_USER_AGENT", ""),
-                        action="login_success",
-                        severity="low",
-                        reason=f"User {user.get_username()} authenticated successfully",
-                        raw_log=f"login_success user={user.get_username()} ip={ip_address}",
-                        metadata={"event": "login_success", "user_id": user.pk},
-                    )
-                except Exception as e:
-                    logger.warning("Could not create login_success SecurityLog: %s", e)
+                if ip_address is None:
+                    logger.warning("login_success SecurityLog unavailable category=invalid_peer")
+                # Only log if org exists (organization is NOT NULL)
+                elif org:
+                    try:
+                        with transaction.atomic():
+                            SecurityLog.objects.create(
+                                organization=org,
+                                source_type="auth",
+                                source_host=request.get_host(),
+                                timestamp=timezone.now(),
+                                src_ip=ip_address,
+                                user_agent=request.META.get("HTTP_USER_AGENT", ""),
+                                action="login_success",
+                                severity="low",
+                                reason=f"User {user.get_username()} authenticated successfully",
+                                raw_log=f"login_success user={user.get_username()} ip={ip_address}",
+                                metadata={"event": "login_success", "user_id": user.pk},
+                            )
+                    except Exception as e:
+                        logger.warning("Could not create login_success SecurityLog category=%s", type(e).__name__)
 
             # Remember me
             if not request.POST.get("remember_me"):
                 request.session.set_expiry(0)
 
             # Redirect next or dashboard overview (same for all users)
-            next_url = request.GET.get("next")
-            return redirect(next_url or "dashboard:overview")
+            next_url = request.GET.get("next", "")
+            if is_safe_auth_redirect(request, next_url):
+                return HttpResponseRedirect(next_url.strip())
+            return redirect("dashboard:overview")
 
         messages.error(request, "Invalid username or password.")
-        logger.warning(
-            "Failed login attempt username=%s ip=%s",
-            request.POST.get("username", ""),
-            ip_address,
-        )
+        if not owns_request(request):
+            logger.warning("Failed login attempt ip=%s", ip_address or "[unavailable]")
 
     else:
-        form = AuthenticationForm()
+        form = EmailAuthenticationForm()
 
     return render(request, "registration/login.html", {"form": form})
 
