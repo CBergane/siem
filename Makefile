@@ -1,6 +1,6 @@
 COMPOSE ?= podman-compose -p siem -f podman-compose.yaml
 
-.PHONY: help up down restart build config check migrate superuser seed shell test lint format logs clean dev env-check
+.PHONY: help up down restart build config check migrate db-grants db-ready superuser seed shell test lint format logs clean dev env-check
 
 help:
 	@echo "Firewall Report Center - Makefile commands"
@@ -12,6 +12,8 @@ help:
 	@echo "  make config      - Validate Compose without printing environment values"
 	@echo "  make check       - Run Django system checks"
 	@echo "  make migrate     - Run Django migrations"
+	@echo "  make db-grants   - Reconcile runtime grants explicitly as migrator"
+	@echo "  make db-ready    - Verify restricted runtime readiness"
 	@echo "  make superuser   - Create Django superuser"
 	@echo "  make seed        - Load demo data"
 	@echo "  make shell       - Django shell"
@@ -42,7 +44,13 @@ check:
 	$(COMPOSE) exec -T web python manage.py check
 
 migrate:
-	$(COMPOSE) exec -T web python manage.py migrate --noinput
+	$(COMPOSE) --profile tools run -T --rm migrate
+
+db-grants:
+	$(COMPOSE) --profile tools run -T --rm migrate python manage.py database_access grants
+
+db-ready:
+	$(COMPOSE) run -T --rm --no-deps web python manage.py database_access check
 
 makemigrations:
 	$(COMPOSE) exec web python manage.py makemigrations
@@ -99,8 +107,9 @@ local-dev:
 
 # Database operations
 db-backup:
-	$(COMPOSE) exec postgres pg_dump -U firewall_user firewall_db > backup_$$(date +%Y%m%d_%H%M%S).sql
+	@echo "Use a separately reviewed backup procedure; see docs/POSTGRES_ROLES.md."
+	@exit 1
 
 db-restore:
-	@read -p "Enter backup file: " backup; \
-	$(COMPOSE) exec -T postgres psql -U firewall_user firewall_db < $$backup
+	@echo "Existing-volume restore/adoption requires a separately approved plan; see docs/POSTGRES_ROLES.md."
+	@exit 1

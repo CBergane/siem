@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'apps.core',
     'apps.organizations',
     'apps.alerts',
+    'apps.incidents',
     'apps.users',
     'apps.ingest',
     'apps.logs',
@@ -109,9 +110,19 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 # Database
-DATABASES = {
-    'default': env.db('DATABASE_URL', default='sqlite:///db.sqlite3')
-}
+if 'DB_HOST' in os.environ:
+    # Compose selects an identity explicitly; a stale DATABASE_URL cannot override it.
+    DATABASES = {'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'HOST': env('DB_HOST'),
+        'PORT': env('DB_PORT', default='5432'),
+        'NAME': env('DB_NAME'),
+        'USER': env('DB_USER'),
+        'PASSWORD': env('DB_PASSWORD'),
+        'OPTIONS': {'connect_timeout': 5},
+    }}
+else:
+    DATABASES = {'default': env.db('DATABASE_URL', default='sqlite:///db.sqlite3')}
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [

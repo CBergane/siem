@@ -186,6 +186,9 @@ class AlertHistory(BaseModel):
     class Meta:
         verbose_name = 'Alert History'
         verbose_name_plural = 'Alert Histories'
+        constraints = [
+            models.UniqueConstraint(fields=['organization', 'id'], name='inc_alert_org_id_uq'),
+        ]
         ordering = ['-triggered_at']
         indexes = [
             models.Index(fields=['organization', 'triggered_at']),

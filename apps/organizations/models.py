@@ -231,6 +231,9 @@ class OrganizationMember(BaseModel):
         verbose_name = 'Organization Member'
         verbose_name_plural = 'Organization Members'
         unique_together = [['organization', 'user']]
+        constraints = [
+            models.UniqueConstraint(fields=['organization', 'id'], name='inc_member_org_id_uq'),
+        ]
     
     def __str__(self):
         return f"{self.user.email} - {self.organization.name} ({self.role})"

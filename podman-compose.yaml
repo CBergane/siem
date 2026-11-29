@@ -2,16 +2,20 @@ version: '3.8'
 
 services:
   postgres:
-    image: docker.io/library/postgres:16-alpine
+    build:
+      context: .
+      dockerfile: scripts/postgres.Dockerfile
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-firewall_db}
-      POSTGRES_USER: ${POSTGRES_USER:-firewall_user}
+      POSTGRES_USER: siem_bootstrap
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (no default allowed)}
+      POSTGRES_MIGRATOR_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD:?Set a private migrator password}
+      POSTGRES_RUNTIME_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?Set a private runtime password}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-firewall_user} -d ${POSTGRES_DB:-firewall_db}"]
+      test: ["CMD-SHELL", "pg_isready -U siem_bootstrap -d \"$$POSTGRES_DB\""]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -36,7 +40,7 @@ services:
       context: .
       dockerfile: Dockerfile
     command: >-
-      gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 4 --timeout 120 --access-logfile - --error-logfile -
+      sh scripts/start-runtime.sh gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 4 --timeout 120 --access-logfile - --error-logfile -
       --access-logformat 'peer=%(h)s time=%(t)s method=%(m)s status=%(s)s bytes=%(B)s duration_us=%(D)s'
       --logger-class config.gunicorn_logging.RequestTargetSafeLogger
     volumes:
@@ -44,18 +48,35 @@ services:
       - media_volume:/app/media
     ports:
       - "127.0.0.1:${WEB_PORT:-8000}:8000"
-    env_file:
-      - .env
     environment: &django-environment
-      DATABASE_URL: postgresql://${POSTGRES_USER:-firewall_user}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (no default allowed)}@postgres:5432/${POSTGRES_DB:-firewall_db}
+      DB_HOST: postgres
+      DB_NAME: ${POSTGRES_DB:-firewall_db}
+      DB_USER: siem_app_runtime
+      DB_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?Set a private runtime password}
       CELERY_BROKER_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:?Set a private Django secret}
+      WEBHOOK_ENCRYPTION_KEY: ${WEBHOOK_ENCRYPTION_KEY:?Set a private Fernet key}
+      DEBUG: ${DEBUG:-False}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      TIME_ZONE: ${TIME_ZONE:-Europe/Stockholm}
+      BASE_DOMAIN: ${BASE_DOMAIN:-localhost}
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-noreply@firewall-center.local}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}
+      ENABLE_IP_INTEL: ${ENABLE_IP_INTEL:-False}
+      ENABLE_GEO_LOOKUP: ${ENABLE_GEO_LOOKUP:-False}
+      ENABLE_NOTIFICATIONS: ${ENABLE_NOTIFICATIONS:-True}
+      ENABLE_EXPORT: ${ENABLE_EXPORT:-True}
+      ENABLE_DISCORD_NOTIFICATIONS: ${ENABLE_DISCORD_NOTIFICATIONS:-False}
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health/"]
+      test: ["CMD-SHELL", "python manage.py database_access check && curl -f http://localhost:8000/health/"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -67,9 +88,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command: celery -A config worker --loglevel=info --concurrency=4
-    env_file:
-      - .env
+    command: sh scripts/start-runtime.sh celery -A config worker --loglevel=info --concurrency=4
     environment: *django-environment
     depends_on:
       postgres:
@@ -77,7 +96,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "celery", "-A", "config", "inspect", "ping", "--timeout=5"]
+      test: ["CMD-SHELL", "python manage.py database_access check && celery -A config inspect ping --timeout=5"]
       interval: 30s
       timeout: 15s
       retries: 3
@@ -90,9 +109,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command: celery -A config beat --loglevel=info --scheduler django_celery_beat.schedulers:DatabaseScheduler
-    env_file:
-      - .env
+    command: sh scripts/start-runtime.sh celery -A config beat --loglevel=info --scheduler django_celery_beat.schedulers:DatabaseScheduler
     environment: *django-environment
     depends_on:
       postgres:
@@ -102,6 +119,22 @@ services:
     networks:
       - frc_network
     restart: unless-stopped
+
+  migrate:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: python manage.py database_access migrate
+    environment:
+      <<: *django-environment
+      DB_USER: siem_migrator
+      DB_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD:?Set a private migrator password}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - frc_network
 
 volumes:
   postgres_data:
