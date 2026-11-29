@@ -23,6 +23,8 @@ else:
         'SECRET_KEY': secrets.token_hex(32),
         'WEBHOOK_ENCRYPTION_KEY': base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
         'POSTGRES_PASSWORD': secrets.token_hex(24),
+        'POSTGRES_MIGRATOR_PASSWORD': secrets.token_hex(24),
+        'POSTGRES_RUNTIME_PASSWORD': secrets.token_hex(24),
     }
     for key, value in values.items():
         text = text.replace(f'{key}=\n', f'{key}={value}\n')
@@ -31,14 +33,19 @@ else:
 PY
 ```
 
-Required secrets are `SECRET_KEY`, `WEBHOOK_ENCRYPTION_KEY` (a Fernet key), and
-`POSTGRES_PASSWORD`. Compose builds `DATABASE_URL` from `POSTGRES_DB`,
-`POSTGRES_USER` and `POSTGRES_PASSWORD`, with host `postgres`. Use URL-safe
-database credentials, as generated above. Compose sets the broker to
+Required secrets are `SECRET_KEY`, `WEBHOOK_ENCRYPTION_KEY` (a Fernet key),
+`POSTGRES_PASSWORD` (bootstrap), `POSTGRES_MIGRATOR_PASSWORD` and
+`POSTGRES_RUNTIME_PASSWORD`. Generate independent values. Compose passes explicit
+`DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` components; those override any
+`DATABASE_URL`. Passwords need no URL encoding in this path. There is no shared
+application `env_file`: only the listed application settings reach web, worker
+and beat. Compose sets the broker to
 `redis://redis:6379/0`; a host Python process can override `CELERY_BROKER_URL`.
 PostgreSQL and Redis have no published host ports.
 
 Changing `.env` credentials does not update an existing PostgreSQL volume.
+Fresh initialization provisions the roles once. Existing populated volumes need
+separate adoption approval; follow [the PostgreSQL role procedure](POSTGRES_ROLES.md).
 Preserve existing Django and webhook keys to keep encrypted data readable.
 The `.env` file is excluded from image builds; configuration enters containers
 through Compose environment variables. Do not print resolved Compose config;
@@ -77,14 +84,16 @@ pc() {
 pc config -q
 pc build
 pc up -d postgres redis
-pc run -T --rm web python manage.py migrate --noinput
+pc --profile tools run -T --rm migrate
+pc run -T --rm --no-deps web python manage.py database_access check
 pc run -T --rm web python manage.py collectstatic --noinput
 pc up -d
 
 # Test.
 pc exec -T web python manage.py check
-pc exec -T web python manage.py test apps.ingest.tests.AgentSignatureTests.test_valid_request --noinput
-pc exec -T web python manage.py test --noinput
+# Database-creating/adversarial Django tests need a separately provisioned disposable
+# test database/owner. Do not grant CREATEDB or CREATEROLE to application roles.
+python3 scripts/test_compose_roles.py
 curl --fail --silent --show-error http://127.0.0.1:8000/health/
 
 # Stop this project, retaining its containers and named volumes.
@@ -129,8 +138,7 @@ phase0() {
 }
 phase0 up -d
 phase0 exec -T web python manage.py check
-phase0 exec -T web python manage.py test apps.ingest.tests.AgentSignatureTests.test_valid_request --noinput
-phase0 exec -T web python manage.py test --noinput
+# Historical Phase 0 commands describe an earlier environment, not R2 role adoption.
 curl --fail --silent --show-error http://127.0.0.1:18080/health/
 phase0 stop
 # Restart only this verification stack when needed:
@@ -141,7 +149,7 @@ The Makefile pins the repository project to `siem`; on this affected host its
 equivalent override is:
 
 ```bash
-WEB_PORT=8000 make COMPOSE='podman-compose --in-pod false --podman-run-args=--cgroups=disabled -p siem -f podman-compose.yaml' check test
+WEB_PORT=8000 make COMPOSE='podman-compose --in-pod false --podman-run-args=--cgroups=disabled -p siem -f podman-compose.yaml' check db-ready
 ```
 
 ## Cgroup workaround implications
@@ -300,11 +308,12 @@ source/generated set atomically.
 
 **Do not run the existing `npm run build` or `watch` in this checkpoint:** both
 overwrite tracked shared CSS. Neither existing command was changed. The
-unchanged Dockerfile still runs `npm ci` and `npm run build` against current
-source, potentially shipping shared CSS different from the committed asset.
-This remains a deployment risk until a separately reviewed reconciliation.
-Do not build images, run collection against shared volumes, or use old report
-recipes that overwrite CSS merely to validate UI-2b.
+first-release Docker assets stage now validates and packages the frozen reviewed
+bundles without running Tailwind. Current source does not regenerate the approved
+shared CSS; reconciliation remains a separate reviewed task. See the
+[frozen CSS release policy](FROZEN_CSS_RELEASE.md) for checksums, staged comparisons
+and intentional artifact updates. Do not run collection against shared volumes
+or use old report recipes that overwrite CSS merely to validate UI-2b.
 
 For read-only inspection in an existing cached parser container, stream only
 the tool, manifests, CSS and templates into disposable storage; select the

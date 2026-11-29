@@ -243,3 +243,18 @@ unchanged; Phase 1A.5 does not introduce superuser-only admin access. All ten ne
 admin regression/characterization tests are retained. See the
 [audit report](superpowers/plans/2026-10-17-django-admin-security-audit.md) for
 the tested boundaries, verification commands and results.
+
+
+## Security-data reads (Backend-3A approved policy)
+
+Dashboard views/APIs and the event list require active, non-deleted organization
+memberships, including for Django superusers. No superuser flag grants global
+security-data reads. An explicit `org` UUID/slug is validated against those
+memberships; unauthorized, empty or duplicate selections return 403. A superuser
+with multiple memberships must select one organization; no implicit aggregation
+is permitted. Ordinary users retain their existing membership-scoped reads.
+Django Admin, approved server mutation permissions and separate existing
+organization settings/platform administration policies are unchanged.
+
+See [Backend-3A scope and counting rules](backend-3a-investigation.md) for exact
+context propagation, time bounds, severity behavior, regression tests and limits.

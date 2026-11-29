@@ -5,8 +5,13 @@ This project expects configuration via `.env` aligned with `.env.example`.
 ## Critical variables
 - `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`
 - `WEBHOOK_ENCRYPTION_KEY` (Fernet key)
-- `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (Compose derives `DATABASE_URL`)
-- `DATABASE_URL` for Python processes outside Compose (defaults to SQLite)
+- `POSTGRES_DB`, `POSTGRES_PASSWORD` (bootstrap provisioning only)
+- `POSTGRES_MIGRATOR_PASSWORD` (explicit migration process only)
+- `POSTGRES_RUNTIME_PASSWORD` (web, worker and beat only)
+- Compose supplies fixed role names with `DB_HOST`, `DB_NAME`, `DB_USER`,
+  `DB_PASSWORD`; these take precedence over `DATABASE_URL` without URL encoding
+- `DATABASE_URL` for Python processes outside Compose when `DB_HOST` is absent
+  (defaults to SQLite; incidents require PostgreSQL 16)
 - `TIME_ZONE`, `BASE_DOMAIN`, `EMAIL_BACKEND`, `DEFAULT_FROM_EMAIL`
 
 ## Forbidden placeholder values
@@ -24,6 +29,8 @@ See [Local development baseline](LOCAL_DEVELOPMENT.md) for safe environment
 initialization, first-start commands, validation results and remote Podman notes.
 On an initialized database: `make up` → `make check`. Use `make migrate` and
 `make collectstatic` explicitly after relevant changes.
+See [PostgreSQL roles](POSTGRES_ROLES.md) for the fresh initialization sequence,
+grant reconciliation, runtime readiness and separately approved volume adoption.
 
 Dev note: nginx is disabled in `podman-compose.yaml`, access the app at `http://localhost:8000`.
 Note: For production, keep migrations/collectstatic explicit or use a dedicated prod compose file if you want auto-run steps.
