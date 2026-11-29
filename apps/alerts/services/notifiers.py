@@ -6,6 +6,7 @@ import json
 from django.core.mail import send_mail
 from django.conf import settings
 from .encryption import WebhookEncryption
+from .validators import WebhookValidator
 import logging
 
 logger = logging.getLogger(__name__)
@@ -77,7 +78,11 @@ class NotificationService:
                 channel.config.get('webhook_url', '')
             )
         except Exception as e:
-            logger.error(f"Failed to decrypt Discord webhook: {e}")
+            logger.error("Discord webhook decryption failed channel=%s category=%s", channel.pk, type(e).__name__)
+            return False
+
+        if not WebhookValidator.validate_url(webhook_url, 'discord')[0]:
+            logger.error("Discord webhook destination rejected channel=%s", channel.pk)
             return False
         
         # Build embed fields from details
@@ -127,20 +132,21 @@ class NotificationService:
             response = requests.post(
                 webhook_url,
                 json=payload,
-                timeout=10
+                timeout=10,
+                allow_redirects=False,
             )
             
             success = response.status_code in [200, 204]
             
             if success:
-                logger.info(f"Discord notification sent to {channel.name}")
+                logger.info("Discord notification sent channel=%s", channel.pk)
             else:
-                logger.error(f"Discord notification failed: {response.status_code} {response.text[:100]}")
+                logger.error("Discord notification failed channel=%s status=%s", channel.pk, response.status_code)
             
             return success
             
         except Exception as e:
-            logger.error(f"Discord send error: {e}")
+            logger.error("Discord send error channel=%s category=%s", channel.pk, type(e).__name__)
             return False
     
     @staticmethod
@@ -151,7 +157,11 @@ class NotificationService:
                 channel.config.get('webhook_url', '')
             )
         except Exception as e:
-            logger.error(f"Failed to decrypt Slack webhook: {e}")
+            logger.error("Slack webhook decryption failed channel=%s category=%s", channel.pk, type(e).__name__)
+            return False
+
+        if not WebhookValidator.validate_url(webhook_url, 'slack')[0]:
+            logger.error("Slack webhook destination rejected channel=%s", channel.pk)
             return False
         
         payload = {
@@ -162,20 +172,21 @@ class NotificationService:
             response = requests.post(
                 webhook_url,
                 json=payload,
-                timeout=10
+                timeout=10,
+                allow_redirects=False,
             )
             
             success = response.status_code == 200
             
             if success:
-                logger.info(f"Slack notification sent to {channel.name}")
+                logger.info("Slack notification sent channel=%s", channel.pk)
             else:
-                logger.error(f"Slack notification failed: {response.status_code}")
+                logger.error("Slack notification failed channel=%s status=%s", channel.pk, response.status_code)
             
             return success
             
         except Exception as e:
-            logger.error(f"Slack send error: {e}")
+            logger.error("Slack send error channel=%s category=%s", channel.pk, type(e).__name__)
             return False
     
     @staticmethod
@@ -199,5 +210,5 @@ class NotificationService:
             return True
             
         except Exception as e:
-            logger.error(f"Email send error: {e}")
+            logger.error("Email send error category=%s", type(e).__name__)
             return False

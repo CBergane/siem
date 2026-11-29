@@ -4,7 +4,7 @@ Dashboard views - FIXED WITH SERVER ALIAS + SAFE SERVER FILTER + GEO MARKERS
 import json
 import logging
 import re
-from datetime import timedelta
+from datetime import timedelta, timezone as dt_timezone
 
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -18,18 +18,10 @@ from django.db.models.functions import TruncHour, TruncMinute
 
 
 from apps.logs.models import SecurityLog, ServerAlias, InventorySnapshot
+from apps.logs.windows import event_window
+from apps.organizations.scope import security_org_ids as _get_user_org_ids
 
 logger = logging.getLogger(__name__)
-
-
-def _get_user_org_ids(request):
-    if request.user.is_superuser:
-        from apps.organizations.models import Organization
-        return list(Organization.objects.values_list("id", flat=True))
-    return list(
-        request.user.organization_memberships.filter(is_active=True)
-        .values_list("organization_id", flat=True)
-    )
 
 
 def _validated_server_filter(user_org_ids, server_filter: str) -> str:
@@ -338,11 +330,12 @@ def dashboard_overview(request):
         current_server_display = alias.display_name if alias else server_filter
 
     # Time range - last 24 hours
-    time_range = timezone.now() - timedelta(hours=24)
+    _, time_range, now = event_window()
 
     logs = SecurityLog.objects.filter(
         organization_id__in=user_orgs,
         timestamp__gte=time_range,
+        timestamp__lte=now,
     )
 
     if server_filter:
@@ -504,11 +497,12 @@ def stats_partial(request):
     server_filter = request.GET.get("server", "").strip()
     server_filter = _validated_server_filter(user_orgs, server_filter)
 
-    time_range = timezone.now() - timedelta(hours=24)
+    _, time_range, now = event_window()
 
     logs = SecurityLog.objects.filter(
         organization_id__in=user_orgs,
         timestamp__gte=time_range,
+        timestamp__lte=now,
     )
 
     if server_filter:
@@ -532,9 +526,7 @@ def stats_partial(request):
 
 @login_required
 def timeline_data(request):
-    hours = int(request.GET.get("hours", 24))
-    now = timezone.now()
-    time_range = now - timedelta(hours=hours)
+    hours, time_range, now = event_window(request.GET.get("hours", 24))
 
     user_orgs = _get_user_org_ids(request)
 
@@ -561,8 +553,9 @@ def timeline_data(request):
     else:
         bucket_minutes = 120  # 2h
 
-    tz = timezone.get_current_timezone()
-    severity_keys = ["low", "medium", "high", "critical"]
+    # Walk absolute time; local daylight-saving folds must not merge buckets.
+    tz = dt_timezone.utc
+    severity_keys = ["low", "medium", "high", "critical", "info", "other"]
 
     labels = []
     total = []
@@ -577,7 +570,11 @@ def timeline_data(request):
         )
 
         # dict: (datetime_minute, severity) -> count
-        minute_counts = {(r["t"], r["severity"]): r["count"] for r in rows}
+        minute_counts = {}
+        for row in rows:
+            severity = row["severity"] if row["severity"] in severity_keys else "other"
+            key = (row["t"], severity)
+            minute_counts[key] = minute_counts.get(key, 0) + row["count"]
 
         start = time_range.astimezone(tz).replace(second=0, microsecond=0)
         end = now.astimezone(tz).replace(second=0, microsecond=0)
@@ -601,9 +598,9 @@ def timeline_data(request):
 
             # label-format
             if hours <= 24:
-                label = start.strftime("%H:%M")
+                label = timezone.localtime(start).strftime("%H:%M")
             else:
-                label = start.strftime("%m/%d %H:%M")
+                label = timezone.localtime(start).strftime("%m/%d %H:%M")
 
             labels.append(label)
             total.append(bucket_total)
@@ -620,7 +617,11 @@ def timeline_data(request):
             .annotate(count=Count("id"))
         )
 
-        hour_counts = {(r["t"], r["severity"]): r["count"] for r in rows}
+        hour_counts = {}
+        for row in rows:
+            severity = row["severity"] if row["severity"] in severity_keys else "other"
+            key = (row["t"], severity)
+            hour_counts[key] = hour_counts.get(key, 0) + row["count"]
 
         start = time_range.astimezone(tz).replace(minute=0, second=0, microsecond=0)
         end = now.astimezone(tz).replace(minute=0, second=0, microsecond=0)
@@ -640,7 +641,7 @@ def timeline_data(request):
                     bucket_total += c
                 t += timedelta(hours=1)
 
-            label = start.strftime("%m/%d %H:00")
+            label = timezone.localtime(start).strftime("%m/%d %H:%M")
             labels.append(label)
             total.append(bucket_total)
             for sev in severity_keys:
@@ -664,8 +665,7 @@ def country_code_to_flag(code: str) -> str:
 def geographic_data(request):
     user_orgs = _get_user_org_ids(request)
 
-    hours = int(request.GET.get("hours", 24))
-    time_range = timezone.now() - timedelta(hours=hours)
+    _, time_range, now = event_window(request.GET.get("hours", 24))
 
     server_filter = (request.GET.get("server") or "").strip()
     server_filter = _validated_server_filter(user_orgs, server_filter)
@@ -673,6 +673,7 @@ def geographic_data(request):
     logs = SecurityLog.objects.filter(
         organization_id__in=user_orgs,
         timestamp__gte=time_range,
+        timestamp__lte=now,
     )
 
     if server_filter:
@@ -744,8 +745,7 @@ def isp_stats_data(request):
     """API endpoint for ISP/ASN statistics."""
     user_orgs = _get_user_org_ids(request)
 
-    hours = int(request.GET.get("hours", 24))
-    time_range = timezone.now() - timedelta(hours=hours)
+    _, time_range, now = event_window(request.GET.get("hours", 24))
 
     server_filter = (request.GET.get("server") or "").strip()
     server_filter = _validated_server_filter(user_orgs, server_filter)
@@ -753,6 +753,7 @@ def isp_stats_data(request):
     logs = SecurityLog.objects.filter(
         organization_id__in=user_orgs,
         timestamp__gte=time_range,
+        timestamp__lte=now,
     )
 
     if server_filter:

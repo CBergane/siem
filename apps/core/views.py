@@ -16,6 +16,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import TemplateView
 from django.core.cache import cache
 
+from apps.alerts.services.validators import WebhookValidator
 from apps.logs.models import SecurityLog, ServerAlias
 from apps.organizations.models import APIKey, Agent, Organization, OrganizationMember
 
@@ -44,6 +45,9 @@ def _notify_discord(join_req: JoinRequest):
     if not webhook:
         logger.warning("Discord notifications enabled but DISCORD_WEBHOOK_URL is not set.")
         return
+    if not WebhookValidator.validate_url(webhook, 'discord')[0]:
+        logger.warning("Discord join-request webhook destination rejected.")
+        return
 
     content = (
         f"**New Request to Join**\n"
@@ -55,11 +59,11 @@ def _notify_discord(join_req: JoinRequest):
     )
     # keep it simple; if it fails we just skip
     try:
-        response = requests.post(webhook, json={"content": content}, timeout=5)
-        if response.status_code >= 400:
+        response = requests.post(webhook, json={"content": content}, timeout=5, allow_redirects=False)
+        if not 200 <= response.status_code < 300:
             logger.warning("Discord webhook failed with status %s", response.status_code)
     except Exception as exc:
-        logger.warning("Discord webhook request failed: %s", exc)
+        logger.warning("Discord webhook request failed category=%s", type(exc).__name__)
 
 def request_join(request):
     # basic IP rate limit: 1 request / 60s per IP

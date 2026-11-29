@@ -218,7 +218,7 @@ class AlertEvaluator:
                     enabled=True
                 )
                 
-                logger.info(f"Sending notification to {channel.name} ({channel.channel_type})")
+                logger.info("Sending notification channel=%s provider=%s", channel.pk, channel.channel_type)
                 
                 success = NotificationService.send_alert_notification(channel, alert)
                 
@@ -249,11 +249,11 @@ class AlertEvaluator:
                     'timestamp': timezone.now().isoformat()
                 })
             except Exception as e:
-                logger.error(f"Failed to send notification: {str(e)}")
+                logger.error("Failed to send notification rule=%s category=%s", rule.pk, type(e).__name__)
                 notifications_sent.append({
                     'channel_id': channel_id,
                     'success': False,
-                    'error': str(e),
+                    'error': 'Notification delivery failed',
                     'timestamp': timezone.now().isoformat()
                 })
         

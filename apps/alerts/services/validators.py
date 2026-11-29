@@ -1,10 +1,7 @@
 """
 Webhook validation service.
 """
-from urllib.parse import urlparse
-import logging
-
-logger = logging.getLogger(__name__)
+from urllib.parse import urlsplit
 
 
 class WebhookValidator:
@@ -31,43 +28,30 @@ class WebhookValidator:
         Returns:
             Tuple of (is_valid, error_message)
         """
-        # Must not be empty
         if not url:
             return False, "Webhook URL is required"
-        
-        # Must be valid URL
-        try:
-            parsed = urlparse(url)
-        except Exception:
+        if not isinstance(url, str) or url != url.strip() or any(
+            ord(char) < 32 or ord(char) == 127 or char == '\\' for char in url
+        ):
             return False, "Invalid URL format"
-        
-        # Must have scheme
-        if not parsed.scheme:
-            return False, "URL must include protocol (https://)"
-        
-        # Must be HTTPS (security requirement)
+        if channel_type not in WebhookValidator.ALLOWED_DOMAINS:
+            return False, "Unsupported webhook provider"
+
+        try:
+            parsed = urlsplit(url)
+            host, port = parsed.hostname, parsed.port
+        except (ValueError, UnicodeError):
+            return False, "Invalid URL format"
         if parsed.scheme != 'https':
             return False, "Webhook URL must use HTTPS"
-        
-        # Must have domain
-        if not parsed.netloc:
+        if (not host or not host.isascii() or host.endswith('.') or '%' in parsed.netloc
+                or any(char.isspace() for char in parsed.netloc) or parsed.netloc.endswith(':')
+                or parsed.username is not None or parsed.password is not None or parsed.fragment):
             return False, "Invalid URL domain"
-        
-        # Check domain whitelist for specific channel types
-        if channel_type in WebhookValidator.ALLOWED_DOMAINS:
-            allowed = WebhookValidator.ALLOWED_DOMAINS[channel_type]
-            
-            # If whitelist is defined, check it
-            if allowed:
-                domain_match = any(
-                    domain in parsed.netloc 
-                    for domain in allowed
-                )
-                
-                if not domain_match:
-                    expected = ', '.join(allowed)
-                    return False, f"Invalid domain. Expected: {expected}"
-        
+        allowed = WebhookValidator.ALLOWED_DOMAINS[channel_type]
+        if allowed and (host not in allowed or port not in (None, 443)):
+            return False, "Invalid provider host or HTTPS port"
+
         return True, ""
     
     @staticmethod

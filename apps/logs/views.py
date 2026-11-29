@@ -6,6 +6,8 @@ from django.shortcuts import render
 from django.core.paginator import Paginator
 from django.db.models import Q
 from .models import SecurityLog, ServerAlias
+from .windows import event_window
+from apps.organizations.scope import security_org_ids
 
 
 @login_required
@@ -14,9 +16,7 @@ def log_list(request):
     Display paginated list of security logs with filters.
     """
     # Get user's organizations
-    user_orgs = request.user.organization_memberships.filter(
-        is_active=True
-    ).values_list('organization_id', flat=True)
+    user_orgs = security_org_ids(request)
     
     # Base queryset
     logs = SecurityLog.objects.filter(
@@ -50,6 +50,11 @@ def log_list(request):
     server = request.GET.get('server', '')  # This is original_hostname
     
     # Apply filters
+    hours = request.GET.get('hours')
+    if hours is not None:
+        hours, start, end = event_window(hours)
+        logs = logs.filter(timestamp__gte=start, timestamp__lte=end)
+
     if date_from:
         logs = logs.filter(timestamp__date__gte=date_from)
     
@@ -81,6 +86,8 @@ def log_list(request):
     
     # Build current_filters for template
     current_filters = {
+        'org': str(user_orgs[0]) if len(user_orgs) == 1 else '',
+        'hours': hours,
         'date_from': date_from,
         'date_to': date_to,
         'source': source,
@@ -98,6 +105,7 @@ def log_list(request):
         'servers': servers,  # Now full ServerAlias objects
         'current_filters': current_filters,
         'total_count': total_count,
+        'current_org': current_filters['org'],
     }
     
     return render(request, 'logs/log_list.html', context)

@@ -56,7 +56,8 @@ def update_server(request, server_id):
     """
     # Get user's organizations
     user_orgs = request.user.organization_memberships.filter(
-        is_active=True
+        is_active=True,
+        role__in=['owner', 'admin', 'analyst']
     ).values_list('organization_id', flat=True)
     
     server = get_object_or_404(
@@ -83,7 +84,8 @@ def toggle_server(request, server_id):
     Enable/disable (archive) server tracking.
     """
     user_orgs = request.user.organization_memberships.filter(
-        is_active=True
+        is_active=True,
+        role__in=['owner', 'admin', 'analyst']
     ).values_list('organization_id', flat=True)
     
     server = get_object_or_404(
@@ -108,7 +110,8 @@ def delete_server(request, server_id):
     Delete server alias (keeps logs).
     """
     user_orgs = request.user.organization_memberships.filter(
-        is_active=True
+        is_active=True,
+        role__in=['owner', 'admin', 'analyst']
     ).values_list('organization_id', flat=True)
     
     server = get_object_or_404(
@@ -141,7 +144,8 @@ def migrate_server(request, server_id):
     Migrate logs from one server hostname to another.
     """
     user_orgs = request.user.organization_memberships.filter(
-        is_active=True
+        is_active=True,
+        role__in=['owner', 'admin', 'analyst']
     ).values_list('organization_id', flat=True)
     
     server = get_object_or_404(

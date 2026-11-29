@@ -1,6 +1,11 @@
 """
 Views for alerts app.
 """
+import logging
+from django.db import DatabaseError, transaction
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
+from apps.organizations.scope import security_org_ids
+
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
@@ -11,6 +16,8 @@ from .models import NotificationChannel, AlertRule, AlertHistory
 from .services.encryption import WebhookEncryption
 from .services.validators import WebhookValidator
 import json
+
+logger = logging.getLogger(__name__)
 from apps.logs.models import SecurityLog
 
 
@@ -24,9 +31,7 @@ def integrations_list(request):
     List all notification channels for user's organizations.
     """
     # Get user's organizations
-    user_orgs = request.user.organization_memberships.filter(
-        is_active=True
-    ).values_list('organization_id', flat=True)
+    user_orgs = security_org_ids(request)
     
     # Get notification channels
     channels = NotificationChannel.objects.filter(
@@ -65,12 +70,15 @@ def integrations_list(request):
 
 @login_required
 @require_http_methods(["GET", "POST"])
+@sensitive_post_parameters("webhook_url")
+@sensitive_variables("webhook_url", "encrypted_url", "config")
 def add_channel(request, org_id):
     """
     Add new notification channel.
     """
     # Verify user has access to organization
     membership = request.user.organization_memberships.filter(
+        organization_id__in=security_org_ids(request),
         organization_id=org_id,
         is_active=True,
         role__in=['owner', 'admin', 'analyst']
@@ -113,7 +121,12 @@ def add_channel(request, org_id):
                 return redirect('alerts:add_channel', org_id=org_id)
             
             # Encrypt webhook URL
-            encrypted_url = WebhookEncryption.encrypt(webhook_url)
+            try:
+                encrypted_url = WebhookEncryption.encrypt(webhook_url)
+            except Exception as exc:
+                logger.error("Webhook configuration encryption failed org=%s category=%s", org_id, type(exc).__name__)
+                messages.error(request, "Could not save notification channel.")
+                return redirect('alerts:add_channel', org_id=org_id)
             
             config = {
                 'webhook_url': encrypted_url
@@ -124,15 +137,21 @@ def add_channel(request, org_id):
             return redirect('alerts:add_channel', org_id=org_id)
         
         # Create channel
-        channel = NotificationChannel.objects.create(
-            organization=organization,
-            channel_type=channel_type,
-            name=name,
-            config=config,
-            created_by=request.user,
-            enabled=True,
-            verified=False
-        )
+        try:
+            with transaction.atomic():
+                channel = NotificationChannel.objects.create(
+                    organization=organization,
+                    channel_type=channel_type,
+                    name=name,
+                    config=config,
+                    created_by=request.user,
+                    enabled=True,
+                    verified=False
+                )
+        except DatabaseError as exc:
+            logger.error("Notification channel storage failed org=%s category=%s", org_id, type(exc).__name__)
+            messages.error(request, "Could not save notification channel.")
+            return redirect('alerts:add_channel', org_id=org_id)
         
         messages.success(request, f"Added {channel.get_channel_type_display()} channel: {name}")
         return redirect('alerts:integrations_list')
@@ -152,6 +171,7 @@ def delete_channel(request, channel_id):
     """
     # Get user's organizations
     user_orgs = request.user.organization_memberships.filter(
+        organization_id__in=security_org_ids(request),
         is_active=True,
         role__in=['owner', 'admin', 'analyst']
     ).values_list('organization_id', flat=True)
@@ -177,6 +197,7 @@ def test_channel(request, channel_id):
     """
     # Get user's organizations
     user_orgs = request.user.organization_memberships.filter(
+        organization_id__in=security_org_ids(request),
         is_active=True,
         role__in=['owner', 'admin', 'analyst']
     ).values_list('organization_id', flat=True)
@@ -200,9 +221,9 @@ def test_channel(request, channel_id):
         else:
             messages.error(request, f"Test failed for channel {channel.name}. Please check configuration.")
     
-    except Exception as e:
-        messages.error(request, f"Test failed: {str(e)}")
-    
+    except Exception:
+        messages.error(request, "Test failed. Check the channel configuration.")
+
     return redirect('alerts:integrations_list')
 
 
@@ -214,6 +235,7 @@ def toggle_channel(request, channel_id):
     """
     # Get user's organizations
     user_orgs = request.user.organization_memberships.filter(
+        organization_id__in=security_org_ids(request),
         is_active=True,
         role__in=['owner', 'admin', 'analyst']
     ).values_list('organization_id', flat=True)
@@ -243,9 +265,7 @@ def alert_rules_list(request):
     List all alert rules for user's organizations.
     """
     # Get user's organizations
-    user_orgs = request.user.organization_memberships.filter(
-        is_active=True
-    ).values_list('organization_id', flat=True)
+    user_orgs = security_org_ids(request)
     
     # Get alert rules
     rules = AlertRule.objects.filter(
@@ -273,6 +293,7 @@ def create_alert_rule(request, org_id):
     """
     # Verify user has access to organization
     membership = request.user.organization_memberships.filter(
+        organization_id__in=security_org_ids(request),
         organization_id=org_id,
         is_active=True,
         role__in=['owner', 'admin', 'analyst'],
@@ -393,6 +414,7 @@ def delete_alert_rule(request, rule_id):
     """
     # Get user's organizations
     user_orgs = request.user.organization_memberships.filter(
+        organization_id__in=security_org_ids(request),
         is_active=True,
         role__in=['owner', 'admin', 'analyst'],
         can_create_alerts=True
@@ -419,6 +441,7 @@ def toggle_alert_rule(request, rule_id):
     """
     # Get user's organizations
     user_orgs = request.user.organization_memberships.filter(
+        organization_id__in=security_org_ids(request),
         is_active=True,
         role__in=['owner', 'admin', 'analyst'],
         can_create_alerts=True
@@ -445,9 +468,7 @@ def alert_history(request):
     View alert history.
     """
     # Get user's organizations
-    user_orgs = request.user.organization_memberships.filter(
-        is_active=True
-    ).values_list('organization_id', flat=True)
+    user_orgs = security_org_ids(request)
     
     # Get alert history
     alerts = AlertHistory.objects.filter(
@@ -493,6 +514,7 @@ def acknowledge_alert(request, alert_id):
     """
     # Get user's organizations
     user_orgs = request.user.organization_memberships.filter(
+        organization_id__in=security_org_ids(request),
         is_active=True,
         role__in=['owner', 'admin', 'analyst']
     ).values_list('organization_id', flat=True)

@@ -40,7 +40,7 @@ class WebhookEncryption:
             encrypted = cipher.encrypt(webhook_url.encode())
             return encrypted.decode()
         except Exception as e:
-            logger.error(f"Failed to encrypt webhook URL: {str(e)}")
+            logger.error("Failed to encrypt webhook URL category=%s", type(e).__name__)
             raise
     
     @staticmethod
@@ -62,7 +62,7 @@ class WebhookEncryption:
             decrypted = cipher.decrypt(encrypted_url.encode())
             return decrypted.decode()
         except Exception as e:
-            logger.error(f"Failed to decrypt webhook URL: {str(e)}")
+            logger.error("Failed to decrypt webhook URL category=%s", type(e).__name__)
             raise
     
     @staticmethod
