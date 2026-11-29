@@ -2,8 +2,10 @@
 Django settings for Firewall Report Center.
 """
 import os
+from copy import deepcopy
 from pathlib import Path
 import environ
+from django.utils.log import DEFAULT_LOGGING
 
 # Build paths
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -25,6 +27,15 @@ SECRET_KEY = env('SECRET_KEY')
 DEBUG = env('DEBUG')
 
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
+
+# Keep Django's destinations and notification policy; sanitize request diagnostics.
+LOGGING = deepcopy(DEFAULT_LOGGING)
+LOGGING['filters']['request_diagnostics'] = {
+    '()': 'config.django_logging.RequestDiagnosticFilter',
+}
+LOGGING['loggers']['django.request'] = {'filters': ['request_diagnostics']}
+for handler_name in ('console', 'mail_admins'):
+    LOGGING['handlers'][handler_name]['filters'].insert(0, 'request_diagnostics')
 
 # Application definition
 INSTALLED_APPS = [
@@ -120,7 +131,10 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static']  # Tom för nu, lägger till senare
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+}
 
 # Media files
 MEDIA_URL = '/media/'
@@ -174,9 +188,8 @@ EMAIL_BACKEND = env('EMAIL_BACKEND', default='django.core.mail.backends.console.
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='noreply@firewall-center.local')
 
 # Allauth
-ACCOUNT_AUTHENTICATION_METHOD = 'email'
-ACCOUNT_EMAIL_REQUIRED = True
-ACCOUNT_USERNAME_REQUIRED = False
+ACCOUNT_LOGIN_METHODS = {'email'}
+ACCOUNT_SIGNUP_FIELDS = ['email*', 'password1*', 'password2*']
 ACCOUNT_EMAIL_VERIFICATION = 'optional'
 LOGIN_URL = '/login/' 
 LOGIN_REDIRECT_URL = '/dashboard/'

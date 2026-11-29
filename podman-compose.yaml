@@ -35,7 +35,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command: gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 4 --timeout 120 --access-logfile - --error-logfile -
+    command: >-
+      gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 4 --timeout 120 --access-logfile - --error-logfile -
+      --access-logformat 'peer=%(h)s time=%(t)s method=%(m)s status=%(s)s bytes=%(B)s duration_us=%(D)s'
+      --logger-class config.gunicorn_logging.RequestTargetSafeLogger
     volumes:
       - static_volume:/app/staticfiles
       - media_volume:/app/media
