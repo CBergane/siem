@@ -155,3 +155,88 @@ test('multiple recorded actions keep exact categories counts and neutral login s
   assert.deepEqual(Array.from(view.charts[0].data.datasets[0].data), [3, 2]);
   assert.equal(view.charts[0].data.datasets[0].backgroundColor, '#60a5fa');
 });
+
+// Read the flat declaration blocks used by these two components, not computed browser styles.
+function cssRule(css, selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = css.match(new RegExp(escaped + '(?=\\s*[,\\{])[^{}]*\\{([^{}]*)\\}'));
+  assert.ok(match, 'Missing CSS rule: ' + selector);
+  return Object.fromEntries(match[1].split(';').filter(value => value.trim()).map(value => {
+    const colon = value.indexOf(':');
+    return [value.slice(0, colon).trim(), value.slice(colon + 1).trim()];
+  }));
+}
+
+test('KPI strip overrides shared card surfaces and retains a text-only elevated accent', () => {
+  const css = read('static/css/dashboard.css');
+  const metric = cssRule(css, '.frc-dashboard.frc-siem .dashboard-kpi');
+  for (const [property, value] of Object.entries({ background: 'none', border: '0', 'border-radius': '0', 'box-shadow': 'none', 'min-width': '0' })) {
+    assert.equal(metric[property], value, property);
+  }
+  assert.equal(cssRule(css, '.frc-dashboard .dashboard-kpis').gap, '0');
+  const elevated = cssRule(css, '.frc-dashboard .dashboard-kpi[data-priority="elevated"] > strong');
+  assert.equal(elevated.color, '#fcd34d');
+  assert.doesNotMatch(css, /\[data-priority="elevated"\][^{]*\{[^}]*(?:background|border-color):/);
+});
+
+test('KPI dividers follow four desktop columns and two mobile/tablet columns without a narrow single-column override', () => {
+  const css = read('static/css/dashboard.css');
+  assert.equal(cssRule(css, '.frc-dashboard .dashboard-kpis')['grid-template-columns'], 'repeat(4, minmax(0, 1fr))');
+  assert.equal(cssRule(css, '.frc-dashboard.frc-siem .dashboard-kpi + .dashboard-kpi')['border-inline-start'], '1px solid var(--siem-border)');
+  const mobile = css.match(/@media \(max-width: 64rem\) \{([^]*?)\n\}/)?.[1];
+  assert.ok(mobile);
+  assert.equal(cssRule(mobile, '.frc-dashboard .dashboard-kpis')['grid-template-columns'], 'repeat(2, minmax(0, 1fr))');
+  assert.equal(cssRule(mobile, '.frc-dashboard.frc-siem .dashboard-kpi:nth-child(odd)')['border-inline-start'], '0');
+  assert.equal(cssRule(mobile, '.frc-dashboard.frc-siem .dashboard-kpi:nth-child(n+3)')['border-block-start'], '1px solid var(--siem-border)');
+  assert.doesNotMatch(css, /\.dashboard-kpis\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+  assert.equal(cssRule(css, '.frc-dashboard.frc-siem .dashboard-kpi')['overflow-wrap'], 'anywhere');
+});
+
+test('review priorities are one-column rows with separators, 44px targets and text severity indicators', () => {
+  const css = read('static/css/dashboard.css');
+  const grid = cssRule(css, '.frc-dashboard .dashboard-priority-grid');
+  assert.equal(grid['grid-template-columns'], 'minmax(0, 1fr)');
+  assert.equal(grid.gap, '0');
+  const row = cssRule(css, '.frc-dashboard .dashboard-priority');
+  for (const [property, value] of Object.entries({ background: 'none', border: '0', 'border-radius': '0', 'box-shadow': 'none', 'min-height': '2.75rem', padding: '.625rem 0' })) {
+    assert.equal(row[property], value, property);
+  }
+  assert.equal(cssRule(css, '.frc-dashboard .dashboard-priority + .dashboard-priority')['border-block-start'], '1px solid var(--siem-border)');
+  assert.equal(cssRule(css, '.frc-dashboard .dashboard-priority strong').color, '#fde68a');
+  assert.equal(cssRule(css, '.frc-dashboard .dashboard-priority[data-severity="critical"] strong').color, '#fecaca');
+  assert.equal(row['overflow-wrap'], 'anywhere');
+});
+
+test('review rows retain visible hover, keyboard focus and the existing shared focus outline', () => {
+  const feedback = cssRule(read('static/css/dashboard.css'), '.frc-dashboard .dashboard-priority:where(:hover, :focus-visible) > :last-child');
+  assert.equal(feedback['text-decoration'], 'underline');
+  const focus = cssRule(read('static/css/siem-ui.css'), '.frc-siem :where(a, button, input, select, summary, [tabindex]):focus-visible');
+  assert.equal(focus.outline, '2px solid #93c5fd');
+  assert.equal(focus['outline-offset'], '3px');
+});
+
+function contrast(first, second) {
+  const luminance = hex => {
+    const channels = hex.slice(1).match(/../g).map(value => parseInt(value, 16) / 255)
+      .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+    return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+  };
+  const values = [luminance(first), luminance(second)].sort((a, b) => b - a);
+  return (values[0] + .05) / (values[1] + .05);
+}
+
+test('open KPI and priority text keep 4.5:1 contrast and the focus outline keeps 3:1', () => {
+  const css = read('static/css/dashboard.css'), shared = read('static/css/siem-ui.css');
+  const shell = cssRule(shared, '.frc-siem');
+  const text = [shell.color,
+    cssRule(css, '.frc-dashboard .dashboard-kpi-label').color,
+    cssRule(shared, '.frc-siem :is(.siem-caption, .dashboard-caption)').color,
+    cssRule(css, '.frc-dashboard .dashboard-kpi[data-priority="elevated"] > strong').color,
+    cssRule(css, '.frc-dashboard .dashboard-priority').color,
+    cssRule(css, '.frc-dashboard .dashboard-priority strong').color,
+    cssRule(css, '.frc-dashboard .dashboard-priority[data-severity="critical"] strong').color];
+  for (const background of [shell.background, shell['--siem-surface']]) {
+    for (const color of text) assert.ok(contrast(color, background) >= 4.5, color + ' on ' + background);
+    assert.ok(contrast('#93c5fd', background) >= 3);
+  }
+});

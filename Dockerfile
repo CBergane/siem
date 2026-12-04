@@ -23,9 +23,11 @@ RUN python /usr/local/bin/verify-build-trust.py
 # --- Frozen release assets: no Node runtime or Tailwind regeneration required ---
 FROM trusted-python AS assets
 WORKDIR /app
+COPY scripts/validate_css_manifest.py ./scripts/validate_css_manifest.py
 COPY scripts/reviewed-css.sha256 ./scripts/reviewed-css.sha256
 COPY static ./static
-RUN sha256sum --check scripts/reviewed-css.sha256
+RUN python3 scripts/validate_css_manifest.py && \
+    sha256sum --check scripts/reviewed-css.sha256
 
 # --- Application runtime ---
 FROM trusted-python AS runtime

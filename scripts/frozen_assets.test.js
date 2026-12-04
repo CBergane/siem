@@ -9,7 +9,7 @@ const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const manifest = path.join(root, 'scripts/reviewed-css.sha256');
-const assets = ['output.css', 'public-auth.css', 'public-landing.css'];
+const assets = ['output.css', 'public-auth.css', 'public-landing.css', 'production-compat.css'];
 
 function fixture(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'siem-frozen-css-'));
