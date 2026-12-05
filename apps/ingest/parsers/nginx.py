@@ -69,14 +69,16 @@ class NginxParser:
         path = request_parts[1] if len(request_parts) > 1 else ''
         
         # Parse timestamp (format: 01/Jan/2024:12:00:00 +0000)
+        time_local = data['time_local']
         try:
-            # Remove timezone for simplicity
-            timestamp_str = data['time_local'].split(' ')[0]
-            timestamp = datetime.strptime(timestamp_str, '%d/%b/%Y:%H:%M:%S')
-            if timezone.is_naive(timestamp):
-                timestamp = timezone.make_aware(timestamp)
-        except Exception:
-            timestamp = timezone.now()
+            timestamp = datetime.strptime(time_local, '%d/%b/%Y:%H:%M:%S %z')
+        except ValueError:
+            # Keep the legacy local-time fallback for missing or malformed offsets.
+            try:
+                wall_time = datetime.strptime(time_local.partition(' ')[0], '%d/%b/%Y:%H:%M:%S')
+                timestamp = timezone.make_aware(wall_time)
+            except ValueError:
+                timestamp = timezone.now()
         
         # Get user agent (if exists)
         user_agent = data.get('http_user_agent', '')
