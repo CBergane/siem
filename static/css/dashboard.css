@@ -26,7 +26,7 @@
 .frc-dashboard .dashboard-priority[data-severity="critical"] strong { color: #fecaca; }
 .frc-dashboard .dashboard-priority:where(:hover, :focus-visible) > :last-child { text-decoration: underline; text-underline-offset: .2em; }
 .frc-dashboard .dashboard-review-links { display: flex; gap: .5rem 1rem; flex-wrap: wrap; border-top: 1px solid #334155; padding-top: .5rem; }
-.frc-dashboard #worldMap { width: 100%; height: clamp(18rem, 24vw, 26rem); border: 1px solid #475569; border-radius: .5rem; background: #0f172a; }
+.frc-dashboard #worldMap { isolation: isolate; width: 100%; height: clamp(18rem, 24vw, 26rem); border: 1px solid #475569; border-radius: .5rem; background: #0f172a; }
 .frc-dashboard #worldMap .leaflet-control-attribution { background: #0f172a; color: #cbd5e1; }
 .frc-dashboard #worldMap .leaflet-control-attribution a { color: #93c5fd; }
 .frc-dashboard #worldMap .leaflet-bar a { background: #1e293b; color: #f1f5f9; width: 2.75rem; height: 2.75rem; line-height: 2.75rem; }
