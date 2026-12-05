@@ -46,7 +46,7 @@
     <p class="siem-caption">Original stored alert snapshot, with sensitive fields withheld. Event counts describe the source alert; they are not incident or SecurityLog row counts.</p>
     <details><summary>Inspect stored snapshot and delivery results</summary><div class="incident-source-grid">
       <section><h3>Top source IPs</h3>{% for item in link.snapshot.ips %}<p><span class="siem-code">{{ item.ip }}</span> · {{ item.count }} <a href="{{ item.url }}">Search current logs for IP</a></p>{% empty %}<p class="siem-empty">No IP breakdown recorded.</p>{% endfor %}<p class="siem-caption">Current authorized search, not exact contributing events.</p></section>
-      <section><h3>Associated countries</h3>{% for item in link.snapshot.countries %}<p><span class="flag-slot" data-cc="{{ item.code }}">🌐</span> {{ item.name }} · {{ item.count }}</p>{% empty %}<p class="siem-empty">No country breakdown recorded.</p>{% endfor %}</section>
+      <section><h3>Associated countries</h3>{% for item in link.snapshot.countries %}<p><span class="flag-slot" data-cc="{{ item.code }}"></span> {{ item.name }} · {{ item.count }}</p>{% empty %}<p class="siem-empty">No country breakdown recorded.</p>{% endfor %}</section>
       <section><h3>Notification outcomes</h3>{% for outcome in link.snapshot.deliveries %}<p>{{ outcome.type|capfirst }} · {{ outcome.status }}</p>{% empty %}<p class="siem-empty">No notification results recorded.</p>{% endfor %}<p class="siem-caption">Configuration, addresses and raw errors withheld.</p></section>
     </div><pre class="incident-pre" tabindex="0" role="region" aria-label="Safe source alert snapshot">{{ link.snapshot.json }}</pre></details>
   </article>{% empty %}<p class="siem-empty">No linked source alert is available.</p>{% endfor %}

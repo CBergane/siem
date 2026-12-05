@@ -30,7 +30,11 @@ test('vendored files match their recorded SHA-256 and versioned sources', () => 
     const bytes = fs.readFileSync(path.join(root, artifact.path));
     assert.equal(bytes.length, artifact.size, artifact.path);
     assert.equal(createHash('sha256').update(bytes).digest('hex'), artifact.sha256, artifact.path);
-    assert.match(artifact.source, /^https:\/\/(registry\.npmjs\.org|raw\.githubusercontent\.com)\//);
+    if (artifact.generator) {
+      assert.equal(artifact.source, 'https://github.com/lipis/flag-icons/tree/' +
+        manifest.releases.find(release => release.repository === 'lipis/flag-icons').commit + '/flags/4x3');
+      assert.ok(fs.statSync(path.join(root, artifact.generator)).isFile());
+    } else assert.match(artifact.source, /^https:\/\/(registry\.npmjs\.org|raw\.githubusercontent\.com)\//);
     assert.ok(artifact.version && artifact.license);
     assert.ok(fs.lstatSync(path.join(root, artifact.path)).isFile(), artifact.path);
     expected.push(artifact.path.replace('static/vendor/', ''));
@@ -91,10 +95,10 @@ test('Leaflet CSS images and world geometry are available without online tiles',
 });
 
 test('country flags and invalid country codes never load network images or inject HTML', () => {
-  const context = { window: {} };
+  const context = { window: {}, document: { querySelectorAll: () => [], addEventListener() {} } };
   vm.runInNewContext(read('static/js/flags.js'), context);
   const html = context.window.flagHtml(' se ');
-  assert.ok(html.includes('🇸🇪') && html.includes('SE flag'));
+  assert.ok(html.includes('country-flag flag-row-S flag-col-E') && html.includes('SE flag'));
   for (const cc of ['se', 'DE', 'XX', '', '<img src=x onerror=alert(1)>']) {
     assert.doesNotMatch(context.window.flagHtml(cc), /<img|https?:\/\/|onerror=/);
   }

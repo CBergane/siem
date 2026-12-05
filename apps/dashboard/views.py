@@ -682,6 +682,11 @@ def country_code_to_flag(code: str) -> str:
     return chr(0x1F1E6 + (ord(code[0]) - 65)) + chr(0x1F1E6 + (ord(code[1]) - 65))
 
 
+def _map_country_code(code):
+    # Unicode uppercasing can turn a malformed code into a real country (e.g. ſe → SE).
+    return code.upper() if code and code.isascii() else ""
+
+
 @login_required
 def geographic_data(request):
     user_orgs = _get_user_org_ids(request)
@@ -734,7 +739,7 @@ def geographic_data(request):
         else:
             color = "#3b82f6"
 
-        cc = (c["country_code"] or "").upper()
+        cc = _map_country_code(c["country_code"])
         markers.append({
             "country_code": cc,
             "country_name": c["country_name"] or "Unknown",
@@ -746,7 +751,7 @@ def geographic_data(request):
 
     top_countries = []
     for c in countries[:10]:
-        cc = (c["country_code"] or "").upper()
+        cc = _map_country_code(c["country_code"])
         top_countries.append({
             "country_code": cc,
             "country_name": c["country_name"] or "Unknown",

@@ -26,6 +26,8 @@
 
     {% if user.is_authenticated %}
     <link href="{% static 'css/mobile-navigation.css' %}" rel="stylesheet">
+    <link rel="preload" as="image" type="image/svg+xml" href="{% static 'vendor/flag-icons/7.3.2/countries.svg' %}">
+    <link rel="stylesheet" href="{% static 'css/country-flags.css' %}">
     <script defer src="{% static 'js/mobile-navigation.js' %}"></script>
     {% endif %}
     
@@ -290,16 +292,10 @@
     <script>
         // Initialize Lucide icons
         lucide.createIcons();
-        if (window.renderFlags) {
-            window.renderFlags(document);
-        }
         
         // Re-initialize icons after HTMX swaps
-        document.body.addEventListener('htmx:afterSwap', function(evt) {
+        document.body.addEventListener('htmx:afterSwap', function() {
             lucide.createIcons();
-            if (window.renderFlags) {
-                window.renderFlags(evt.target);
-            }
         });
         
         // Show loading indicator

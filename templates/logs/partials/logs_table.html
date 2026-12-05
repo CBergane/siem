@@ -46,7 +46,7 @@
                     
                     <!-- Location (NEW!) -->
                     <td class="px-6 py-4 whitespace-nowrap">
-                        {% if log.geo_enriched and log.country_code != 'XX' %}
+                        {% if log.geo_enriched %}
                         <div class="flex items-center space-x-2">
                             <span class="text-lg flag-slot" data-cc="{{ log.country_code }}"></span>
                             <div>

@@ -3,6 +3,7 @@ from datetime import timedelta
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlsplit
 
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
 
@@ -63,7 +64,9 @@ class ExistingFlagContracts(DashboardUXFixture):
         response = self.client.get(reverse('logs:list'), self.params)
         self.assert_flags(response)
         self.assertEqual(len(markup(response).slots), 50)
-        self.assertContains(response, '/static/js/flags.js')
+        self.assertContains(response, static('js/flags.js'))
+        self.assertContains(response, static('css/country-flags.css'))
+        self.assertContains(response, static('vendor/flag-icons/7.3.2/countries.svg'))
 
     def test_following_actual_next_link_preserves_flags_and_encoded_filters(self):
         first = self.client.get(reverse('logs:list'), self.params)
@@ -96,7 +99,13 @@ class ExistingFlagContracts(DashboardUXFixture):
 
 
 class RecentEventFlagContracts(DashboardUXFixture):
-    def test_recent_geolocated_event_has_shared_unicode_flag_slot(self):
+    def test_geographic_panel_does_not_assign_a_country_to_a_non_ascii_code(self):
+        self.event(country_code='ſe', country_name='Synthetic unknown', latitude=0, longitude=0)
+        data = self.client.get(reverse('dashboard:geographic_data')).json()
+        for key in ('markers', 'top_countries'):
+            self.assertEqual([(item['country_code'], item['count']) for item in data[key]], [('', 1)])
+
+    def test_recent_geolocated_event_has_shared_flag_slot(self):
         self.event(country_code='SE', country_name='Sweden')
         response = self.client.get(reverse('dashboard:recent_logs_partial'), {'org': str(self.org.pk)})
         self.assertContains(response, 'class="dashboard-event"')

@@ -57,9 +57,8 @@ def alert_snapshot(alert):
                     code = name.strip()
         else:
             continue
-        code = code.strip().upper() if isinstance(code, str) else ""
-        if not re.fullmatch(r"[A-Z]{2}", code):
-            code = ""
+        code = code.strip() if isinstance(code, str) else ""
+        code = code.upper() if re.fullmatch(r"[a-zA-Z]{2}", code) else ""
         if _count(count) is not None:
             countries.append({"code": code, "name": _label(name), "count": count})
 

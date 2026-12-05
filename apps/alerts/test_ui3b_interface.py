@@ -89,7 +89,8 @@ class AlertInterfaceTests(TestCase):
         details = {"top_ips": [{"ip": "203.0.113.5", "count": 9},
                                 {"ip": "<script>secret-ip</script>", "count": 99}],
                    "top_countries": [["🇸🇪 Sweden", 8], ["DE", 2],
-                                     {"country_code": "US", "country_name": "United States", "count": 1}],
+                                     {"country_code": "US", "country_name": "United States", "count": 1},
+                                     {"country_code": "ıT", "country_name": "Unknown", "count": 1}],
                    "password": "raw-secret-marker", "webhook_url": "https://secret.invalid/token",
                    "servers": ["<script>server-secret</script>"], "event_count": 12}
         alert = self.alert(details=details, notifications_sent=[
@@ -99,6 +100,8 @@ class AlertInterfaceTests(TestCase):
         for label in ("203.0.113.5", 'data-cc="SE"', 'data-cc="DE"', 'data-cc="US"',
                       "Sweden", "1 succeeded", "1 failed", "Search logs for IP"):
             self.assertContains(response, label)
+        self.assertContains(response, 'data-cc=""')
+        self.assertNotContains(response, 'data-cc="IT"')
         for secret in ("raw-secret-marker", "secret.invalid", "secret-ip", "server-secret"):
             self.assertNotContains(response, secret)
         alert.refresh_from_db()

@@ -125,8 +125,8 @@
     }
 
     function countryCode(value) {
-        const code = typeof value === 'string' ? value.trim().toUpperCase() : '';
-        return /^[A-Z]{2}$/.test(code) ? code : null;
+        const code = typeof value === 'string' ? value.trim() : '';
+        return /^[A-Za-z]{2}$/.test(code) ? code.toUpperCase() : null;
     }
 
     function featureCode(feature) {
@@ -138,7 +138,7 @@
     }
 
     function countryFlag(code) {
-        const flag = node('span', '🌍', 'flag-slot');
+        const flag = node('span', '', 'flag-slot');
         flag.setAttribute('data-cc', code || '');
         if (window.renderFlags) window.renderFlags(flag);
         return flag;

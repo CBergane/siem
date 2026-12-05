@@ -2,11 +2,8 @@
 
 ## Acquisition status
 
-All six dependencies below have been acquired and verified. Their 21 runtime,
-source-map, geometry, and license files are recorded with exact sizes, source URLs,
-and SHA-256 in `static/vendor/manifest.json`. The original 15 files are unchanged.
-No downloaded JavaScript has been executed. Browser execution requires independent
-review of the complete diff and verification results.
+The vendor manifest records seven dependencies, including the flag sprite and its MIT license.
+It lists sizes, sources and SHA-256 digests for the shipped files.
 
 ## Intended behavior
 
@@ -24,6 +21,7 @@ does not generate unrelated CSS utilities.
 | Lucide | 0.468.0 | `dist/umd/lucide.min.js` |
 | Alpine CSP | 3.15.0 | `dist/cdn.min.js` from `@alpinejs/csp` |
 | HTMX | 1.9.10 | `dist/htmx.min.js` from `htmx.org` |
+| flag-icons | 7.3.2 | 4:3 SVG country sprite and MIT license |
 | Natural Earth | 5.1.2 | `geojson/ne_110m_admin_0_countries.geojson` |
 
 Chart.js, Leaflet, and HTMX retain the previously specified versions. Lucide and
@@ -42,9 +40,17 @@ third-party build scripts are needed.
 
 The map uses a local country basemap with the existing attack markers, popups,
 zoom controls, and geographic API. Its 1:110m boundaries provide a world overview;
-they do not provide street-level detail. Country flags use Unicode regional
-indicators, whose appearance depends on the browser's fonts. No tile or flag
-service is contacted.
+they do not provide street-level detail. Country flags use a same-origin SVG sprite in a local stylesheet.
+Authenticated pages preload the sprite. Initial rendering, pagination and HTMX swaps select
+a CSS position using the validated country code. All 249 assigned codes and XK have tiles.
+Other values use the upstream XX tile with the accessible label “Unknown country”.
+
+The artwork and license come from [flag-icons v7.3.2](https://github.com/lipis/flag-icons/tree/fe15c16e7463d0c66d6c5730e9d0e832438d98e1).
+To reproduce the sprite, run `python3 scripts/build_flag_sprite.py /path/to/flag-icons` with that
+checkout. The builder checks the SHA-256 of the sorted source SVGs, lays them out by the two
+code letters and removes inline editor styles. The original MIT notice ships beside the sprite.
+Django rewrites the stylesheet’s relative image URL during collectstatic. The preload resolves
+the same fingerprint through the static template tag.
 
 The replaced external resources were jsDelivr (Chart.js and Alpine), unpkg
 (Leaflet, Lucide, and HTMX), Carto tiles, and FlagCDN images. The old commented
@@ -91,5 +97,5 @@ describes its interpreter, which avoids dynamic code evaluation. The bundled
 build has no `eval` or dynamic Function constructor. HTMX retains its existing
 1.x behavior with expression evaluation disabled; current templates use ordinary
 GET requests and unfiltered polling triggers. Runtime initialization, canvas
-rendering, map interactions, font-dependent flags, and browser request monitoring
+rendering, map interactions, SVG flags, and browser request monitoring
 still require the post-review browser check.

@@ -55,6 +55,12 @@
       "release": "v5.1.2",
       "commit": "f1890d9f152c896d250a77557a5751a93d494776",
       "source": "https://api.github.com/repos/nvkelso/natural-earth-vector/git/ref/tags/v5.1.2"
+    },
+    {
+      "repository": "lipis/flag-icons",
+      "release": "v7.3.2",
+      "commit": "fe15c16e7463d0c66d6c5730e9d0e832438d98e1",
+      "source": "https://api.github.com/repos/lipis/flag-icons/git/ref/tags/v7.3.2"
     }
   ],
   "files": [
@@ -267,6 +273,26 @@
       "source": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/f1890d9f152c896d250a77557a5751a93d494776/geojson/ne_110m_admin_0_countries.geojson",
       "license": "Public domain",
       "git_blob": "1e6ab74c7042f97013be69ceec798be8e1aff27d"
+    },
+    {
+      "path": "static/vendor/flag-icons/7.3.2/LICENSE",
+      "filename": "LICENSE",
+      "version": "7.3.2",
+      "size": 1087,
+      "sha256": "8f1195d55a2fd315a07d812328470ca9ba2abb78c8d317ff19619d5125e00cea",
+      "source": "https://raw.githubusercontent.com/lipis/flag-icons/fe15c16e7463d0c66d6c5730e9d0e832438d98e1/LICENSE",
+      "license": "MIT",
+      "git_blob": "ee959dc1d045dc91fa3daed6ac73fef53700cf5f"
+    },
+    {
+      "path": "static/vendor/flag-icons/7.3.2/countries.svg",
+      "filename": "countries.svg",
+      "version": "7.3.2",
+      "size": 1658430,
+      "sha256": "58590ecd99c6ff9d244b5d4a7cd7762b1894902c0c05d5920fa28db376b9a5a6",
+      "source": "https://github.com/lipis/flag-icons/tree/fe15c16e7463d0c66d6c5730e9d0e832438d98e1/flags/4x3",
+      "license": "MIT",
+      "generator": "scripts/build_flag_sprite.py"
     }
   ]
 }

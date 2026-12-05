@@ -16,23 +16,14 @@
     'VN VU WF WS XK YE YT ZA ZM ZW'
   ).split(' '));
 
-  function fallbackHtml() {
-    return '<span class="text-xl" role="img" aria-label="Unknown country">&#127757;</span>';
-  }
-
   function flagHtml(countryCode) {
-    try {
-      var cc = (countryCode || '').toString().trim();
-      if (!/^[A-Za-z]{2}$/.test(cc)) {
-        return fallbackHtml();
-      }
-      cc = cc.toUpperCase();
-      if (!countryCodes.has(cc)) return fallbackHtml();
-      var flag = String.fromCodePoint(cc.charCodeAt(0) + 127397, cc.charCodeAt(1) + 127397);
-      return '<span role="img" aria-label="' + cc + ' flag">' + flag + '</span>';
-    } catch (err) {
-      return fallbackHtml();
-    }
+    var raw = typeof countryCode === 'string' ? countryCode.trim() : '';
+    var cc = /^[A-Za-z]{2}$/.test(raw) ? raw.toUpperCase() : '';
+    var known = countryCodes.has(cc);
+    var tile = known ? cc : 'XX';
+    var label = known ? cc + ' flag' : 'Unknown country';
+    return '<span class="country-flag flag-row-' + tile[0] + ' flag-col-' + tile[1] +
+      '" role="img" aria-label="' + label + '"></span>';
   }
 
   function renderFlags(root) {
@@ -47,4 +38,8 @@
 
   window.flagHtml = flagHtml;
   window.renderFlags = renderFlags;
+  renderFlags(document);
+  document.addEventListener('htmx:afterSwap', function (event) {
+    renderFlags(event.target);
+  });
 })();

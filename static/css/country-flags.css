@@ -1,0 +1,63 @@
+/* The sprite has 26 rows and columns. Each letter advances 1/25 of the positioning area. */
+.country-flag {
+    display: inline-block;
+    width: 1.333333em;
+    height: 1em;
+    vertical-align: -0.125em;
+    background: url("../vendor/flag-icons/7.3.2/countries.svg") no-repeat;
+    background-size: 2600% 2600%;
+}
+
+.flag-row-A { background-position-y: 0%; }
+.flag-row-B { background-position-y: 4%; }
+.flag-row-C { background-position-y: 8%; }
+.flag-row-D { background-position-y: 12%; }
+.flag-row-E { background-position-y: 16%; }
+.flag-row-F { background-position-y: 20%; }
+.flag-row-G { background-position-y: 24%; }
+.flag-row-H { background-position-y: 28%; }
+.flag-row-I { background-position-y: 32%; }
+.flag-row-J { background-position-y: 36%; }
+.flag-row-K { background-position-y: 40%; }
+.flag-row-L { background-position-y: 44%; }
+.flag-row-M { background-position-y: 48%; }
+.flag-row-N { background-position-y: 52%; }
+.flag-row-O { background-position-y: 56%; }
+.flag-row-P { background-position-y: 60%; }
+.flag-row-Q { background-position-y: 64%; }
+.flag-row-R { background-position-y: 68%; }
+.flag-row-S { background-position-y: 72%; }
+.flag-row-T { background-position-y: 76%; }
+.flag-row-U { background-position-y: 80%; }
+.flag-row-V { background-position-y: 84%; }
+.flag-row-W { background-position-y: 88%; }
+.flag-row-X { background-position-y: 92%; }
+.flag-row-Y { background-position-y: 96%; }
+.flag-row-Z { background-position-y: 100%; }
+
+.flag-col-A { background-position-x: 0%; }
+.flag-col-B { background-position-x: 4%; }
+.flag-col-C { background-position-x: 8%; }
+.flag-col-D { background-position-x: 12%; }
+.flag-col-E { background-position-x: 16%; }
+.flag-col-F { background-position-x: 20%; }
+.flag-col-G { background-position-x: 24%; }
+.flag-col-H { background-position-x: 28%; }
+.flag-col-I { background-position-x: 32%; }
+.flag-col-J { background-position-x: 36%; }
+.flag-col-K { background-position-x: 40%; }
+.flag-col-L { background-position-x: 44%; }
+.flag-col-M { background-position-x: 48%; }
+.flag-col-N { background-position-x: 52%; }
+.flag-col-O { background-position-x: 56%; }
+.flag-col-P { background-position-x: 60%; }
+.flag-col-Q { background-position-x: 64%; }
+.flag-col-R { background-position-x: 68%; }
+.flag-col-S { background-position-x: 72%; }
+.flag-col-T { background-position-x: 76%; }
+.flag-col-U { background-position-x: 80%; }
+.flag-col-V { background-position-x: 84%; }
+.flag-col-W { background-position-x: 88%; }
+.flag-col-X { background-position-x: 92%; }
+.flag-col-Y { background-position-x: 96%; }
+.flag-col-Z { background-position-x: 100%; }
